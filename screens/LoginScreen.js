@@ -1,9 +1,40 @@
 import React, { useState } from 'react';
 import { db } from '../firebaseConfig';
 import { ref, get } from 'firebase/database';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const ALLOWED_ROLES = ['admin', 'mechanic', 'user'];
+const INVALID_USERNAME_CHARS = /[.#$\[\]/]/;
+
+const getFirebaseErrorMessage = (error) => {
+  const raw = `${error?.code || ''} ${error?.message || ''}`.toLowerCase();
+
+  if (
+    raw.includes('permission-denied') ||
+    raw.includes('permission_denied') ||
+    raw.includes('permission denied') ||
+    raw.includes('insufficient permissions') ||
+    raw.includes('missing or insufficient permissions')
+  ) {
+    return 'Firebase no permite leer usuarios. Revisa reglas de Realtime Database.';
+  }
+
+  if (
+    raw.includes('network') ||
+    raw.includes('unavailable') ||
+    raw.includes('failed to fetch') ||
+    raw.includes('network request failed')
+  ) {
+    return 'No hay conexion estable con Firebase. Revisa internet y vuelve a intentar.';
+  }
+
+  if (raw.includes('invalid') || raw.includes('path')) {
+    return 'El nombre de usuario tiene caracteres no validos para Firebase.';
+  }
+
+  return 'No se pudo validar el usuario en Firebase.';
+};
 
 export default function LoginScreen({ setRole, goToRegister, users, goBack, setCurrentUsername }) {
   const [username, setUsername] = useState('');
@@ -14,6 +45,11 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
     const cleanUsername = username.trim();
     if (!cleanUsername || !password) {
       setError('Usuario y contraseña requeridos');
+      return;
+    }
+
+    if (INVALID_USERNAME_CHARS.test(cleanUsername)) {
+      setError('El usuario no puede contener: . # $ [ ] /');
       return;
     }
 
@@ -42,6 +78,7 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
 
       setError('Usuario o contraseña incorrectos');
     } catch (e) {
+      console.warn('Login Firebase error:', e?.code || 'no-code', e?.message || e);
       const localUser = users.find(u => u.username === cleanUsername && u.password === password);
       if (localUser) {
         const localRole = ALLOWED_ROLES.includes(localUser.role) ? localUser.role : 'user';
@@ -49,7 +86,7 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
         setCurrentUsername(cleanUsername);
         setError('');
       } else {
-        setError('Error de conexión');
+        setError(getFirebaseErrorMessage(e));
       }
     }
   };
