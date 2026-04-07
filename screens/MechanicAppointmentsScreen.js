@@ -1,13 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, TextInput, StyleSheet, Alert } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { db } from '../firebaseConfig';
 import { ref, get, update } from 'firebase/database';
+import { WorkshopContext } from '../WorkshopContext';
 
 const APPOINTMENT_STATUSES = ['Pendiente', 'En revision', 'Listo'];
 
 export default function MechanicAppointmentsScreen({ currentUsername, goBack }) {
   const insets = useSafeAreaInsets();
+  const { currentWorkshop } = useContext(WorkshopContext);
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [noteById, setNoteById] = useState({});
@@ -26,7 +28,8 @@ export default function MechanicAppointmentsScreen({ currentUsername, goBack }) 
       const snapshot = await get(ref(db, 'appointments'));
       const data = snapshot.val() || {};
       const apps = Object.entries(data).map(([id, value]) => ({ id, ...value }));
-      setAppointments(apps);
+      const filtered = apps.filter((app) => app.workshopId === currentWorkshop);
+      setAppointments(filtered);
     } catch (error) {
       Alert.alert('Error', 'No se pudieron cargar las citas.');
     } finally {
@@ -36,7 +39,7 @@ export default function MechanicAppointmentsScreen({ currentUsername, goBack }) 
 
   useEffect(() => {
     loadAppointments();
-  }, []);
+  }, [currentWorkshop]);
 
   const updateAppointment = async (id, payload) => {
     try {

@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, SafeAreaView } from 'react-native';
 import { db } from '../firebaseConfig';
 import { ref, onValue, get, push } from 'firebase/database';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { WorkshopContext } from '../WorkshopContext';
 
 export default function AppointmentScreen({ navigation, currentUsername }) {
+  // 🆕 Multi-Tenant
+  const { currentWorkshop } = useContext(WorkshopContext);
   const [appointments, setAppointments] = useState([]);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
@@ -50,7 +53,7 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
 
   useEffect(() => {
     loadAppointments();
-  }, []);
+  }, [currentWorkshop]); // 🆕 Re-cargar cuando cambia de taller
 
   useEffect(() => {
     if (!currentUsername) return;
@@ -77,7 +80,10 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
       const snapshot = await get(ref(db, 'appointments'));
       const data = snapshot.val() || {};
       const apps = Object.entries(data).map(([id, value]) => ({ id, ...value }));
-      setAppointments(apps.filter((app) => app.email === currentUsername));
+      // 🆕 Multi-Tenant: Filtrar por email AND workshopId
+      setAppointments(apps.filter((app) => 
+        app.email === currentUsername && app.workshopId === currentWorkshop
+      ));
     } catch (error) {
       Alert.alert('Error', 'No se pudieron cargar las citas.');
     }
@@ -119,9 +125,11 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
     }
 
     try {
+      // 🆕 Multi-Tenant: Agregar workshopId a la nueva cita
       await push(ref(db, 'appointments'), {
         ...form,
         email: currentUsername,
+        workshopId: currentWorkshop,
         status: 'Pendiente'
       });
 

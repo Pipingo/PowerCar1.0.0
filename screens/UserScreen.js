@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, FlatList } from 'react-native';
+import React, { useState, useContext } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, FlatList, Alert } from 'react-native';
+import { WorkshopContext } from '../WorkshopContext';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function UserScreen({ setRole, goToOnline, goToGroups, navigation }) {
   const [menuVisible, setMenuVisible] = useState(false);
+  // 🆕 Multi-Tenant
+  const { currentWorkshop, userWorkshops, getAvailableWorkshops, switchWorkshop } = useContext(WorkshopContext);
+  const [showWorkshopPicker, setShowWorkshopPicker] = useState(false);
+  const [isSwitching, setIsSwitching] = useState(false);
 
   const menuOptions = [
     { title: 'Inicio', screen: 'Home' },
@@ -10,6 +16,19 @@ export default function UserScreen({ setRole, goToOnline, goToGroups, navigation
     { title: 'Nuestra Historia', screen: 'About' },
     { title: 'Productos', screen: 'Products' }
   ];
+
+  // 🆕 Manejar cambio de taller
+  const handleSwitchWorkshop = async (workshopName) => {
+    setIsSwitching(true);
+    const success = await switchWorkshop(workshopName);
+    setIsSwitching(false);
+    if (success) {
+      setShowWorkshopPicker(false);
+      Alert.alert('Taller Actualizado', `Cambiado a: ${workshopName}`);
+    } else {
+      Alert.alert('Error', 'No se pudo cambiar de taller');
+    }
+  };
 
   const renderMenuItem = ({ item }) => (
     <TouchableOpacity style={styles.menuItem} onPress={() => { setMenuVisible(false); navigation.navigate(item.screen); }}>
@@ -19,6 +38,17 @@ export default function UserScreen({ setRole, goToOnline, goToGroups, navigation
 
   return (
     <View style={styles.container}>
+      {/* 🆕 Workshop Header */}
+      {currentWorkshop && (
+        <View style={styles.workshopHeader}>
+          <Ionicons name="storefront" size={20} color="#fff" />
+          <Text style={styles.workshopName}>{currentWorkshop}</Text>
+          <TouchableOpacity onPress={() => setShowWorkshopPicker(true)}>
+            <Ionicons name="swap-horizontal" size={20} color="#fff" />
+          </TouchableOpacity>
+        </View>
+      )}
+      
       <TouchableOpacity style={styles.menuBtn} onPress={() => setMenuVisible(true)}>
         <Text style={styles.menuBtnText}>Menú</Text>
       </TouchableOpacity>
@@ -50,15 +80,47 @@ export default function UserScreen({ setRole, goToOnline, goToGroups, navigation
           </View>
         </View>
       </Modal>
+
+      {/* 🆕 Workshop Picker Modal */}
+      <Modal visible={showWorkshopPicker} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.menuContainer}>
+            <Text style={styles.menuTitle}>Cambiar Taller</Text>
+            <FlatList
+              data={getAvailableWorkshops()}
+              renderItem={({ item }) => (
+                <TouchableOpacity 
+                  style={[styles.menuItem, item === currentWorkshop && styles.activeWorkshop]}
+                  onPress={() => handleSwitchWorkshop(item)}
+                  disabled={isSwitching}
+                >
+                  <Ionicons name="storefront" size={18} color={item === currentWorkshop ? '#007bff' : '#333'} />
+                  <Text style={[styles.menuText, item === currentWorkshop && styles.activeText]}>{item}</Text>
+                  <Text style={styles.roleText}>(Rol: {userWorkshops[item] || 'user'})</Text>
+                </TouchableOpacity>
+              )}
+              keyExtractor={(item) => item}
+            />
+            <TouchableOpacity style={styles.closeBtn} onPress={() => setShowWorkshopPicker(false)}>
+              <Text style={styles.closeText}>Cerrar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f5f5f5', padding: 20 },
-  menuBtn: { position: 'absolute', top: 20, right: 20, backgroundColor: '#3498db', padding: 10, borderRadius: 5 },
+  workshopHeader: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: '#007bff', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, paddingTop: 20 },
+  workshopName: { flex: 1, color: '#fff', fontWeight: 'bold', fontSize: 16, marginHorizontal: 10 },
+  menuBtn: { position: 'absolute', top: 70, right: 20, backgroundColor: '#3498db', padding: 10, borderRadius: 5 },
   menuBtnText: { color: '#fff', fontWeight: 'bold' },
   text: { fontSize: 22, fontWeight: 'bold', marginBottom: 30, color: '#333' },
+  activeWorkshop: { backgroundColor: '#e8f4f8' },
+  activeText: { color: '#007bff', fontWeight: 'bold' },
+  roleText: { color: '#666', fontSize: 12, marginLeft: 10 },
   appointmentBtn: { backgroundColor: '#9b59b6', padding: 15, borderRadius: 10, marginBottom: 15, width: '80%', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 3, elevation: 5 },
   appointmentText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
   chatBtn: { backgroundColor: '#3498db', padding: 15, borderRadius: 10, marginBottom: 15, width: '80%', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 3, elevation: 5 },

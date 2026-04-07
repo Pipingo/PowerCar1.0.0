@@ -1,9 +1,12 @@
-import React, { useContext } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView, Alert, Image } from 'react-native';
+import React, { useContext, useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView, Alert, Image, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CartContext } from '../CartContext';
+import { WorkshopContext } from '../WorkshopContext';
+import { getProductsByWorkshop } from '../workshopFilters';
 
-const products = [
+// Array de productos por defecto (fallback)
+const defaultProducts = [
 {
 id: 1,
 title: 'Aceite para Motor',
@@ -50,10 +53,54 @@ icon: require('../assets/products/correas.jpg')
 
 export default function ProductsScreen({ navigation }) {
 
+// 🆕 Multi-Tenant
+const { currentWorkshop } = useContext(WorkshopContext);
 const { cart, addToCart } = useContext(CartContext);
 
+// Estado para productos cargados de Firebase
+const [products, setProducts] = useState(defaultProducts);
+const [loading, setLoading] = useState(true);
+const [hasError, setHasError] = useState(false);
+
+/**
+ * Cargar productos del taller actual desde Firebase
+ */
+useEffect(() => {
+  if (!currentWorkshop) {
+    console.warn('⚠️ currentWorkshop no disponible');
+    setLoading(false);
+    return;
+  }
+
+  const loadProducts = async () => {
+    try {
+      setLoading(true);
+      setHasError(false);
+      
+      const productsData = await getProductsByWorkshop(currentWorkshop);
+      
+      if (productsData && productsData.length > 0) {
+        // Usar productos de Firebase
+        setProducts(productsData);
+      } else {
+        // Fallback a productos por defecto
+        console.log('No hay productos en Firebase, usando defaults');
+        setProducts(defaultProducts);
+      }
+    } catch (error) {
+      console.error('Error cargando productos:', error);
+      setHasError(true);
+      setProducts(defaultProducts);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  loadProducts();
+}, [currentWorkshop]);
+
 const handleAddToCart = (product) => {
-addToCart(product);
+addToCart({ ...product, workshopId: currentWorkshop });
 Alert.alert('Producto agregado', `${product.title} fue añadido al carrito`);
 };
 
@@ -96,10 +143,36 @@ style={styles.cartContainer}
 
 <Text style={styles.title}>Catálogo de Productos</Text>
 
+{/* 🆕 Multi-Tenant: Mostrar taller actual */}
+<View style={styles.workshopBadge}>
+  <Ionicons name="storefront" size={12} color="#ff3b30" />
+  <Text style={styles.workshopBadgeText}>{currentWorkshop || 'Taller'}</Text>
+</View>
+
 <Text style={styles.subtitle}>
 Explora nuestra selección de repuestos y accesorios automotrices de alta calidad diseñados
 para mantener tu vehículo funcionando en perfectas condiciones.
 </Text>
+
+{/* Loading State */}
+{loading ? (
+  <View style={styles.loadingContainer}>
+    <ActivityIndicator size="large" color="#ff3b30" />
+    <Text style={styles.loadingText}>Cargando productos...</Text>
+  </View>
+) : hasError ? (
+  <View style={styles.errorContainer}>
+    <Ionicons name="alert-circle" size={40} color="#ff3b30" />
+    <Text style={styles.errorText}>Error cargando productos</Text>
+    <Text style={styles.errorSubtext}>Mostrando productos por defecto</Text>
+  </View>
+) : products.length === 0 ? (
+  <View style={styles.emptyContainer}>
+    <Ionicons name="cube-outline" size={40} color="#94a3b8" />
+    <Text style={styles.emptyText}>No hay productos disponibles</Text>
+  </View>
+) : null}
+
 
 {products.map((product) => (
 
@@ -149,6 +222,74 @@ const styles = StyleSheet.create({
 container:{
 flex:1,
 padding:20
+},
+
+// 🆕 Multi-Tenant: Badge del taller
+workshopBadge:{
+flexDirection:'row',
+alignItems:'center',
+alignSelf:'flex-start',
+backgroundColor:'rgba(255, 59, 48, 0.1)',
+paddingHorizontal:12,
+paddingVertical:6,
+borderRadius:6,
+marginBottom:15,
+marginTop:10
+},
+
+workshopBadgeText:{
+fontSize:12,
+color:'#ff3b30',
+marginLeft:6,
+fontWeight:'600',
+textTransform:'uppercase',
+letterSpacing:0.3
+},
+
+// Loading, Error, Empty states
+loadingContainer:{
+alignItems:'center',
+justifyContent:'center',
+paddingVertical:60
+},
+
+loadingText:{
+marginTop:15,
+fontSize:16,
+color:'#94a3b8',
+fontWeight:'600'
+},
+
+errorContainer:{
+alignItems:'center',
+justifyContent:'center',
+paddingVertical:60
+},
+
+errorText:{
+marginTop:12,
+fontSize:16,
+color:'#ff3b30',
+fontWeight:'700'
+},
+
+errorSubtext:{
+marginTop:6,
+fontSize:12,
+color:'#94a3b8'
+},
+
+emptyContainer:{
+alignItems:'center',
+justifyContent:'center',
+paddingVertical:60
+},
+
+emptyText:{
+marginTop:12,
+fontSize:16,
+color:'#94a3b8',
+fontWeight:'600'
 },
 
 header:{

@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, SafeAreaView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { WorkshopContext } from '../WorkshopContext';
 
 export default function HomeScreen({ navigation }) {
+
+// 🆕 Multi-Tenant: Obtener taller actual del contexto
+const { currentWorkshop } = useContext(WorkshopContext);
 
 const features = [
 { icon: 'construct', text: 'Herramientas Avanzadas' },
@@ -27,6 +31,12 @@ const benefits = [
 return (
 
 <SafeAreaView style={{flex:1}}>
+{/* 🆕 Multi-Tenant Header - Mostrar taller actual */}
+<View style={styles.workshopHeader}>
+  <Ionicons name="storefront" size={16} color="#ff3b30" />
+  <Text style={styles.workshopTitle}>{currentWorkshop || 'Taller'}</Text>
+</View>
+
 <ScrollView
 style={styles.container}
 showsVerticalScrollIndicator={false}
@@ -179,6 +189,27 @@ const styles = StyleSheet.create({
 container:{
 flex:1,
 backgroundColor:'#0f172a'
+},
+
+// 🆕 Multi-Tenant: Header del taller
+workshopHeader:{
+backgroundColor:'#1e293b',
+flexDirection:'row',
+alignItems:'center',
+justifyContent:'center',
+paddingVertical:12,
+paddingHorizontal:20,
+borderBottomWidth:1,
+borderBottomColor:'#334155'
+},
+
+workshopTitle:{
+fontWeight:'600',
+fontSize:14,
+color:'#cbd5e1',
+marginLeft:8,
+textTransform:'uppercase',
+letterSpacing:0.5
 },
 
 headerContainer:{

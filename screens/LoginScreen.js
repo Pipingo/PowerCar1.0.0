@@ -3,14 +3,16 @@ import { db } from '../firebaseConfig';
 import { ref, get } from 'firebase/database';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { getUserWorkshops } from '../workshopFilters';
 
 const ALLOWED_ROLES = ['admin', 'mechanic', 'user'];
 
-export default function LoginScreen({ setRole, goToRegister, users, goBack, setCurrentUsername }) {
+export default function LoginScreen({ setRole, goToRegister, users, goBack, setCurrentUsername, onWorkshopsReceived }) {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
 
@@ -20,6 +22,9 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
       setError('Usuario y contraseña requeridos');
       return;
     }
+
+    setLoading(true);
+    let authenticatedRole = null;
 
     try {
 
@@ -32,9 +37,33 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
         const userRole = ALLOWED_ROLES.includes(user.role) ? user.role : 'user';
 
         if (user.password === password) {
-          setRole(userRole);
+          authenticatedRole = userRole;
           setCurrentUsername(cleanUsername);
           setError('');
+          
+          // 🆕 Obtener workshops del usuario (Multi-Tenant)
+          try {
+            const workshops = await getUserWorkshops(cleanUsername);
+            
+            if (workshops && Object.keys(workshops).length > 0) {
+              // Usuario tiene talleres asignados
+              if (onWorkshopsReceived) {
+                onWorkshopsReceived(authenticatedRole, workshops, cleanUsername);
+              }
+            } else {
+              // Usuario sin talleres (fallback al taller principal)
+              if (onWorkshopsReceived) {
+                onWorkshopsReceived(authenticatedRole, { 'Taller Principal': userRole }, cleanUsername);
+              }
+            }
+          } catch (workshopError) {
+            console.warn('Error obteniendo workshops, usando fallback:', workshopError);
+            // Fallback si getUserWorkshops falla
+            if (onWorkshopsReceived) {
+              onWorkshopsReceived(authenticatedRole, { 'Taller Principal': userRole }, cleanUsername);
+            }
+          }
+          
           return;
         }
 
@@ -45,9 +74,15 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
       if (localUser) {
 
         const localRole = ALLOWED_ROLES.includes(localUser.role) ? localUser.role : 'user';
-        setRole(localRole);
+        authenticatedRole = localRole;
         setCurrentUsername(cleanUsername);
         setError('');
+        
+        // Para usuarios locales, asumir Taller Principal
+        if (onWorkshopsReceived) {
+          onWorkshopsReceived(authenticatedRole, { 'Taller Principal': localRole }, cleanUsername);
+        }
+        
         return;
 
       }
@@ -61,9 +96,13 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
       if (localUser) {
 
         const localRole = ALLOWED_ROLES.includes(localUser.role) ? localUser.role : 'user';
-        setRole(localRole);
+        authenticatedRole = localRole;
         setCurrentUsername(cleanUsername);
         setError('');
+        
+        if (onWorkshopsReceived) {
+          onWorkshopsReceived(authenticatedRole, { 'Taller Principal': localRole }, cleanUsername);
+        }
 
       } else {
 
@@ -71,6 +110,8 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
 
       }
 
+    } finally {
+      setLoading(false);
     }
 
   };
@@ -131,8 +172,8 @@ secureTextEntry
 
 {error ? <Text style={styles.error}>{error}</Text> : null}
 
-<TouchableOpacity style={styles.loginBtn} onPress={handleLogin}>
-<Text style={styles.loginText}>Ingresar</Text>
+<TouchableOpacity style={[styles.loginBtn, loading && styles.loginBtnDisabled]} onPress={handleLogin} disabled={loading}>
+<Text style={styles.loginText}>{loading ? 'Cargando...' : 'Ingresar'}</Text>
 </TouchableOpacity>
 
 <View style={styles.separator}/>
@@ -252,6 +293,11 @@ loginText:{
 color:'#fff',
 fontWeight:'bold',
 fontSize:16
+},
+
+loginBtnDisabled:{
+backgroundColor:'#ff3b30',
+opacity:0.6
 },
 
 separator:{

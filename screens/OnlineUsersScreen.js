@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useContext } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
 import { db } from '../firebaseConfig';
 import { ref, set, onValue, update } from 'firebase/database';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WorkshopContext } from '../WorkshopContext';
 
 const ROLE_OPTIONS = [
   { key: 'user', label: 'Usuario' },
@@ -15,13 +16,14 @@ const log = (...args) => { try { console.log(...args); } catch {} };
 
 export default function OnlineUsersScreen({ currentUser, currentRole, goBack }) {
   const insets = useSafeAreaInsets();
+  const { currentWorkshop } = useContext(WorkshopContext);
   const [users, setUsers] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState({});
 
   useEffect(() => {
-    // Marcar usuario como online
+    // Marcar usuario como online CON SU WORKSHOP
     const userRef = ref(db, `onlineUsers/${currentUser}`);
-    set(userRef, { username: currentUser, online: true, timestamp: Date.now() })
+    set(userRef, { username: currentUser, online: true, timestamp: Date.now(), workshopId: currentWorkshop })
       .then(() => log('Usuario online registrado:', currentUser))
       .catch(e => log('Error registrando usuario online:', e));
     // Escuchar usuarios online
@@ -30,7 +32,7 @@ export default function OnlineUsersScreen({ currentUser, currentRole, goBack }) 
       const data = snapshot.val() || {};
       log('Usuarios online recibidos:', data);
       const userArr = Object.entries(data)
-        .filter(([key, u]) => u.username !== currentUser && u.online)
+        .filter(([key, u]) => u.username !== currentUser && u.online && u.workshopId === currentWorkshop)
         .map(([key, u]) => ({ ...u, key }));
       setUsers(userArr);
     });
@@ -44,7 +46,7 @@ export default function OnlineUsersScreen({ currentUser, currentRole, goBack }) 
     return () => set(userRef, { username: currentUser, online: false, timestamp: Date.now() })
       .then(() => log('Usuario offline:', currentUser))
       .catch(e => log('Error marcando offline:', e));
-  }, [currentUser]);
+  }, [currentUser, currentWorkshop]);
 
   const changeUserRole = async (username, nextRole) => {
     if (currentRole !== 'admin') return;

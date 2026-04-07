@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, TextInput, ActivityIndicator, SafeAreaView } from 'react-native';
 import { db } from '../firebaseConfig';
 import { ref, get, update, remove, push } from 'firebase/database';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WorkshopContext } from '../WorkshopContext';
 
 const initialProductForm = {
   name: '',
@@ -15,6 +16,7 @@ const initialProductForm = {
 
 export default function AdminScreen({ setRole, currentRole, goToOnline }) {
   const insets = useSafeAreaInsets();
+  const { currentWorkshop } = useContext(WorkshopContext);
   const [appointments, setAppointments] = useState([]);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -72,22 +74,25 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
     const snapshot = await get(ref(db, 'appointments'));
     const data = snapshot.val() || {};
     const apps = Object.entries(data).map(([id, value]) => ({ id, ...value }));
-    setAppointments(apps);
+    const filtered = apps.filter(app => app.workshopId === currentWorkshop);
+    setAppointments(filtered);
   };
 
   const loadProducts = async () => {
     const snapshot = await get(ref(db, 'products'));
     const data = snapshot.val() || {};
     const prods = Object.entries(data).map(([id, value]) => ({ id, ...value }));
-    setProducts(prods);
+    const filtered = prods.filter(prod => prod.workshopId === currentWorkshop);
+    setProducts(filtered);
   };
 
   const loadOrders = async () => {
     const snapshot = await get(ref(db, 'cartOrders'));
     const data = snapshot.val() || {};
     const loadedOrders = Object.entries(data).map(([id, value]) => ({ id, ...value }));
-    loadedOrders.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-    setOrders(loadedOrders);
+    const filtered = loadedOrders.filter(order => order.workshopId === currentWorkshop);
+    filtered.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    setOrders(filtered);
   };
 
   const changeAppointmentStatus = async (id, newStatus) => {
@@ -161,7 +166,8 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
       price: cleanPrice,
       status: productForm.status || 'Disponible',
       description: productForm.description.trim(),
-      image: productForm.image.trim()
+      image: productForm.image.trim(),
+      workshopId: currentWorkshop
     };
 
     try {

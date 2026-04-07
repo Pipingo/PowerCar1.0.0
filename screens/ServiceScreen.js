@@ -1,7 +1,11 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useContext } from 'react';
+import { WorkshopContext } from '../WorkshopContext';
 
 export default function ServiceScreen({ navigation }) {
+  // 🆕 Multi-Tenant
+  const { currentWorkshop } = useContext(WorkshopContext);
   const services = [
     {
       title: 'Mantenimiento General',
@@ -68,6 +72,14 @@ export default function ServiceScreen({ navigation }) {
         </TouchableOpacity>
         <Text style={styles.headerText}>Servicios</Text>
       </View>
+      
+      {/* 🆕 Workshop Context */}
+      {currentWorkshop && (
+        <View style={styles.workshopContext}>
+          <Ionicons name="storefront" size={16} color="#007bff" />
+          <Text style={styles.workshopContextText}>Taller: {currentWorkshop}</Text>
+        </View>
+      )}
       <View style={styles.hero}>
         <Text style={styles.heroTitle}>Servicios <Text style={styles.heroSpan}>Profesionales</Text></Text>
         <Text style={styles.heroSubtitle}>Reparación y mantenimiento automotriz con garantía de calidad</Text>
@@ -125,8 +137,10 @@ export default function ServiceScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, paddingHorizontal: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, paddingHorizontal: 20, paddingTop: 10 },
   headerText: { fontSize: 24, fontWeight: 'bold', marginLeft: 10 },
+  workshopContext: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#e8f4f8', marginHorizontal: 20, marginBottom: 12, padding: 10, borderRadius: 8 },
+  workshopContextText: { marginLeft: 8, color: '#007bff', fontSize: 14, fontWeight: '600' },
   hero: { backgroundColor: '#007bff', padding: 20, alignItems: 'center' },
   heroTitle: { fontSize: 28, color: '#fff', fontWeight: 'bold' },
   heroSpan: { color: '#fff' },

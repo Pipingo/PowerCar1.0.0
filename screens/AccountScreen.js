@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextInput, Alert, ScrollView, Image } from 'react-native';
+import React, { useEffect, useState, useContext } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextInput, Alert, ScrollView, Image, Modal, FlatList } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { db } from '../firebaseConfig';
 import { ref, onValue, update } from 'firebase/database';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WorkshopContext } from '../WorkshopContext';
 
 const roleLabels = {
   admin: 'Administrador',
@@ -13,9 +14,13 @@ const roleLabels = {
 
 export default function AccountScreen({ currentUsername, currentRole, onLogout }) {
   const insets = useSafeAreaInsets();
+  // 🆕 Multi-Tenant
+  const { currentWorkshop, userWorkshops, getAvailableWorkshops, switchWorkshop } = useContext(WorkshopContext);
   const [accountData, setAccountData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editingVehicle, setEditingVehicle] = useState(false);
+  const [showWorkshopPicker, setShowWorkshopPicker] = useState(false);
+  const [isSwitching, setIsSwitching] = useState(false);
   const [vehicleForm, setVehicleForm] = useState({
     marca: '',
     modelo: '',
@@ -64,6 +69,19 @@ export default function AccountScreen({ currentUsername, currentRole, onLogout }
     }
   };
 
+  // 🆕 Manejar cambio de taller
+  const handleSwitchWorkshop = async (workshopName) => {
+    setIsSwitching(true);
+    const success = await switchWorkshop(workshopName);
+    setIsSwitching(false);
+    if (success) {
+      setShowWorkshopPicker(false);
+      Alert.alert('Taller Actualizado', `Cambiado a: ${workshopName}`);
+    } else {
+      Alert.alert('Error', 'No se pudo cambiar de taller');
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
@@ -83,6 +101,30 @@ export default function AccountScreen({ currentUsername, currentRole, onLogout }
           </View>
         ) : (
           <>
+            {/* 🆕 Workshop Selector Section - PRIMER ELEMENTO (SIEMPRE VISIBLE) */}
+            <View style={[styles.workshopVisibleCard, { marginBottom: 16 }]}>
+              <View style={styles.workshopHeaderBig}>
+                <Ionicons name="storefront" size={24} color="#ff3b30" />
+                <Text style={styles.workshopSectionTitle}>Tu Taller</Text>
+              </View>
+              
+              <View style={styles.workshopInfoBig}>
+                <Text style={styles.workshopLabelBig}>Taller Actual:</Text>
+                <Text style={styles.workshopValueBig}>{currentWorkshop || 'No asignado'}</Text>
+              </View>
+
+              {Object.keys(userWorkshops).length > 1 && (
+                <TouchableOpacity 
+                  style={styles.switchBtnBig} 
+                  onPress={() => setShowWorkshopPicker(true)}
+                  disabled={isSwitching}
+                >
+                  <Ionicons name="swap-horizontal" size={22} color="#fff" />
+                  <Text style={styles.switchBtnTextBig}>{isSwitching ? 'Cambiando...' : 'Cambiar Taller'}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
             <View style={styles.infoCard}>
               <Text style={styles.sectionTitle}>Información General</Text>
 
@@ -146,10 +188,52 @@ export default function AccountScreen({ currentUsername, currentRole, onLogout }
           </>
         )}
 
+
+
         <TouchableOpacity style={styles.logoutBtn} onPress={onLogout}>
           <Ionicons name="log-out-outline" size={18} color="#fff" />
           <Text style={styles.logoutText}>Cerrar sesión</Text>
         </TouchableOpacity>
+
+        {/* 🆕 Workshop Picker Modal */}
+        <Modal visible={showWorkshopPicker} transparent animationType="slide">
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContainer}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Seleccionar Taller</Text>
+                <TouchableOpacity onPress={() => setShowWorkshopPicker(false)}>
+                  <Ionicons name="close" size={24} color="#333" />
+                </TouchableOpacity>
+              </View>
+              
+              <FlatList
+                data={getAvailableWorkshops()}
+                renderItem={({ item }) => (
+                  <TouchableOpacity 
+                    style={[styles.workshopOption, item === currentWorkshop && styles.activeOption]}
+                    onPress={() => handleSwitchWorkshop(item)}
+                    disabled={isSwitching}
+                  >
+                    <Ionicons name="storefront" size={20} color={item === currentWorkshop ? '#007bff' : '#666'} />
+                    <View style={{ flex: 1, marginLeft: 15 }}>
+                      <Text style={[styles.optionTitle, item === currentWorkshop && styles.activeOptionText]}>{item}</Text>
+                    </View>
+                    {item === currentWorkshop && <Ionicons name="checkmark-circle" size={20} color="#007bff" />}
+                  </TouchableOpacity>
+                )}
+                keyExtractor={(item) => item}
+                scrollEnabled={true}
+              />
+
+              <TouchableOpacity 
+                style={styles.modalCloseBtn} 
+                onPress={() => setShowWorkshopPicker(false)}
+              >
+                <Text style={styles.modalCloseBtnText}>Cerrar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
       </ScrollView>
     </SafeAreaView>
   );
@@ -304,5 +388,84 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center'
+  },
+  workshopInfo: { backgroundColor: '#f0f8ff', padding: 12, borderRadius: 8, marginBottom: 12 },
+  workshopLabel: { color: '#666', fontSize: 12, fontWeight: '600', marginBottom: 4 },
+  workshopValue: { color: '#007bff', fontSize: 16, fontWeight: 'bold', marginBottom: 4 },
+  workshopRole: { color: '#999', fontSize: 12 },
+  switchBtn: { backgroundColor: '#007bff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 12, borderRadius: 8, gap: 8 },
+  switchBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContainer: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '80%', paddingBottom: 20 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: '#eee' },
+  modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
+  workshopOption: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  activeOption: { backgroundColor: '#e8f4f8' },
+  optionTitle: { fontSize: 16, fontWeight: '600', color: '#333' },
+  activeOptionText: { color: '#007bff' },
+  modalCloseBtn: { backgroundColor: '#e74c3c', marginHorizontal: 16, padding: 12, borderRadius: 8, alignItems: 'center' },
+  modalCloseBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
+
+  // 🆕 BOTÓN GRANDE Y ACCESIBLE
+  workshopVisibleCard: {
+    backgroundColor: '#1a1f35',
+    borderRadius: 20,
+    padding: 20,
+    borderLeftWidth: 5,
+    borderLeftColor: '#ff3b30',
+    shadowColor: '#ff3b30',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 8
+  },
+  workshopHeaderBig: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 10
+  },
+  workshopSectionTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#fff',
+    flex: 1
+  },
+  workshopInfoBig: {
+    backgroundColor: '#2d3748',
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 14
+  },
+  workshopLabelBig: {
+    fontSize: 12,
+    color: '#a0aec0',
+    fontWeight: '600',
+    marginBottom: 6
+  },
+  workshopValueBig: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#ff3b30'
+  },
+  switchBtnBig: {
+    backgroundColor: '#ff3b30',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 18,
+    borderRadius: 14,
+    gap: 12,
+    shadowColor: '#ff3b30',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 10
+  },
+  switchBtnTextBig: {
+    color: '#fff',
+    fontWeight: '900',
+    fontSize: 18,
+    letterSpacing: 0.5
   }
 });

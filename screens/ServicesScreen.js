@@ -1,8 +1,10 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView, Image } from 'react-native';
+import React, { useContext, useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView, Image, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { WorkshopContext } from '../WorkshopContext';
+import { getServicesByWorkshop } from '../workshopFilters';
 
-const services = [
+const defaultServices = [
 {
 title:'Mantenimiento General',
 description:'Cambio de aceite y filtros, revisión de motor y fluidos, chequeo preventivo completo.',
@@ -61,6 +63,49 @@ icon:require('../assets/services/fluidos.png')
 
 export default function ServicesScreen({ navigation }) {
 
+// 🆕 Multi-Tenant
+const { currentWorkshop } = useContext(WorkshopContext);
+
+// Estado para servicios cargados de Firebase
+const [services, setServices] = useState(defaultServices);
+const [loading, setLoading] = useState(true);
+const [hasError, setHasError] = useState(false);
+
+/**
+ * Cargar servicios del taller actual desde Firebase
+ */
+useEffect(() => {
+  if (!currentWorkshop) {
+    console.warn('⚠️ currentWorkshop no disponible');
+    setLoading(false);
+    return;
+  }
+
+  const loadServices = async () => {
+    try {
+      setLoading(true);
+      setHasError(false);
+      
+      const servicesData = await getServicesByWorkshop(currentWorkshop);
+      
+      if (servicesData && servicesData.length > 0) {
+        setServices(servicesData);
+      } else {
+        console.log('No hay servicios en Firebase, usando defaults');
+        setServices(defaultServices);
+      }
+    } catch (error) {
+      console.error('Error cargando servicios:', error);
+      setHasError(true);
+      setServices(defaultServices);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  loadServices();
+}, [currentWorkshop]);
+
 return(
 
 <SafeAreaView style={{flex:1,backgroundColor:'#0f172a'}}>
@@ -85,6 +130,31 @@ style={styles.backBtn}
 </View>
 
 <Text style={styles.title}>Nuestros Servicios</Text>
+
+{/* 🆕 Multi-Tenant: Mostrar taller actual */}
+<View style={styles.workshopBadge}>
+  <Ionicons name="storefront" size={12} color="#ff3b30" />
+  <Text style={styles.workshopBadgeText}>{currentWorkshop || 'Taller'}</Text>
+</View>
+
+{/* Loading State */}
+{loading ? (
+  <View style={styles.loadingContainer}>
+    <ActivityIndicator size="large" color="#ff3b30" />
+    <Text style={styles.loadingText}>Cargando servicios...</Text>
+  </View>
+) : hasError ? (
+  <View style={styles.errorContainer}>
+    <Ionicons name="alert-circle" size={40} color="#ff3b30" />
+    <Text style={styles.errorText}>Error cargando servicios</Text>
+    <Text style={styles.errorSubtext}>Mostrando servicios por defecto</Text>
+  </View>
+) : services.length === 0 ? (
+  <View style={styles.emptyContainer}>
+    <Ionicons name="build-outline" size={40} color="#94a3b8" />
+    <Text style={styles.emptyText}>No hay servicios disponibles</Text>
+  </View>
+) : null}
 
 {services.map((service,index)=>(
 
@@ -124,6 +194,74 @@ const styles = StyleSheet.create({
 container:{
 flex:1,
 padding:20
+},
+
+// 🆕 Multi-Tenant: Badge del taller
+workshopBadge:{
+flexDirection:'row',
+alignItems:'center',
+alignSelf:'flex-start',
+backgroundColor:'rgba(255, 59, 48, 0.1)',
+paddingHorizontal:12,
+paddingVertical:6,
+borderRadius:6,
+marginBottom:15,
+marginTop:10
+},
+
+workshopBadgeText:{
+fontSize:12,
+color:'#ff3b30',
+marginLeft:6,
+fontWeight:'600',
+textTransform:'uppercase',
+letterSpacing:0.3
+},
+
+// Loading, Error, Empty states
+loadingContainer:{
+alignItems:'center',
+justifyContent:'center',
+paddingVertical:60
+},
+
+loadingText:{
+marginTop:15,
+fontSize:16,
+color:'#94a3b8',
+fontWeight:'600'
+},
+
+errorContainer:{
+alignItems:'center',
+justifyContent:'center',
+paddingVertical:60
+},
+
+errorText:{
+marginTop:12,
+fontSize:16,
+color:'#ff3b30',
+fontWeight:'700'
+},
+
+errorSubtext:{
+marginTop:6,
+fontSize:12,
+color:'#94a3b8'
+},
+
+emptyContainer:{
+alignItems:'center',
+justifyContent:'center',
+paddingVertical:60
+},
+
+emptyText:{
+marginTop:12,
+fontSize:16,
+color:'#94a3b8',
+fontWeight:'600'
 },
 
 header:{

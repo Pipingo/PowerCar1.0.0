@@ -1,3 +1,12 @@
+import React, { useState, useEffect, useContext } from 'react';
+import { View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ImageBackground, Image } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
+import bgImage from '../assets/Imagen de fondo de chat.png';
+import { WorkshopContext } from '../WorkshopContext';
+import { db } from '../firebaseConfig';
+import { ref, push, onValue } from 'firebase/database';
+
 // Solicitar permisos para acceder a la galería
 const requestPermission = async () => {
   console.log('Solicitando permiso para galería...');
@@ -9,20 +18,15 @@ const requestPermission = async () => {
   }
   return true;
 };
-import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ImageBackground, Image } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import * as ImagePicker from 'expo-image-picker';
-import bgImage from '../assets/Imagen de fondo de chat.png';
-import { db } from '../firebaseConfig';
-import { ref, push, onValue } from 'firebase/database';
+
 
 export default function ChatScreen({ user, mechanic, goBack }) {
+  const { currentWorkshop } = useContext(WorkshopContext);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
 
-  // Genera un ID único para el chat entre usuario y mecánico
-  const chatId = [user, mechanic].sort().join('_');
+  // Genera un ID único para el chat entre usuario y mecánico EN ESTE TALLER
+  const chatId = `${[user, mechanic].sort().join('_')}_${currentWorkshop}`;
 
   useEffect(() => {
     const chatRef = ref(db, `chats/${chatId}`);
@@ -36,7 +40,7 @@ export default function ChatScreen({ user, mechanic, goBack }) {
   const handleSend = () => {
     if (input.trim()) {
       const chatRef = ref(db, `chats/${chatId}`);
-      push(chatRef, { sender: user, text: input, timestamp: Date.now() });
+      push(chatRef, { sender: user, text: input, timestamp: Date.now(), workshopId: currentWorkshop });
       setInput('');
     }
   };
@@ -66,7 +70,7 @@ export default function ChatScreen({ user, mechanic, goBack }) {
         const json = await res.json();
         if (json.secure_url) {
           const chatRefDb = ref(db, `chats/${chatId}`);
-          push(chatRefDb, { sender: user, image: json.secure_url, timestamp: Date.now() });
+          push(chatRefDb, { sender: user, image: json.secure_url, timestamp: Date.now(), workshopId: currentWorkshop });
         }
       }
     } catch (e) {

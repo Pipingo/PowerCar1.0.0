@@ -48,8 +48,14 @@ export const CartProvider = ({ children }) => {
     }, 0).toFixed(2);
   };
 
+  // 🆕 Multi-Tenant: Limpiar carrito de un taller específico
+  // Útil cuando usuario cambia de taller para no mezclar items
+  const clearCartByWorkshop = (workshopId) => {
+    setCart(cart.filter(item => item.workshopId !== workshopId));
+  };
+
   return (
-    <CartContext.Provider value={{ cart, addToCart, removeFromCart, updateQuantity, clearCart, getTotalPrice }}>
+    <CartContext.Provider value={{ cart, addToCart, removeFromCart, updateQuantity, clearCart, clearCartByWorkshop, getTotalPrice }}>
       {children}
     </CartContext.Provider>
   );

@@ -1,15 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useContext } from 'react';
 import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { db } from '../firebaseConfig';
 import { ref, onValue, push, update } from 'firebase/database';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WorkshopContext } from '../WorkshopContext';
 
 const CLOSED_STATUSES = ['Cerrado', 'Cerrado por cliente', 'Finalizado'];
 
 export default function GroupChatScreen({ route, navigation }) {
   const { groupId, groupName } = route.params;
   const insets = useSafeAreaInsets();
+  const { currentWorkshop } = useContext(WorkshopContext);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [currentUser, setCurrentUser] = useState('');
@@ -69,7 +71,8 @@ export default function GroupChatScreen({ route, navigation }) {
     push(groupRef, {
       texto: input,
       usuario: currentUser,
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      workshopId: currentWorkshop
     });
     setInput('');
   };
@@ -100,7 +103,7 @@ export default function GroupChatScreen({ route, navigation }) {
         const json = await res.json();
         if (json.secure_url) {
           const groupRefDb = ref(db, `groups/${groupId}/mensajes`);
-          push(groupRefDb, { usuario: currentUser, imagen: json.secure_url, timestamp: Date.now() });
+          push(groupRefDb, { usuario: currentUser, imagen: json.secure_url, timestamp: Date.now(), workshopId: currentWorkshop });
         }
       }
     } catch (e) {

@@ -1,13 +1,36 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CartContext } from '../CartContext';
+import { WorkshopContext } from '../WorkshopContext';
 import { db } from '../firebaseConfig';
 import { ref, push } from 'firebase/database';
 
 export default function CartScreen({ navigation, currentUsername }) {
-  const { cart, removeFromCart, updateQuantity, getTotalPrice, clearCart } = useContext(CartContext);
+  const { cart, removeFromCart, updateQuantity, getTotalPrice, clearCart, clearCartByWorkshop } = useContext(CartContext);
+  const { currentWorkshop } = useContext(WorkshopContext);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
+
+  // 🆕 Multi-Tenant: Validar que carrito solo tiene items del taller actual
+  useEffect(() => {
+    if (cart.length === 0 || !currentWorkshop) return;
+
+    // Filtrar items que pertenecen a OTRO taller
+    const itemsFromOtherWorkshops = cart.filter(item => 
+      item.workshopId && item.workshopId !== currentWorkshop
+    );
+
+    // Si hay items de otros talleres, limpiarlos
+    if (itemsFromOtherWorkshops.length > 0) {
+      itemsFromOtherWorkshops.forEach(item => {
+        removeFromCart(item.id);
+      });
+      Alert.alert(
+        'Carrito Actualizado',
+        `Se removieron ${itemsFromOtherWorkshops.length} artículo(s) de otro taller.`
+      );
+    }
+  }, [currentWorkshop]);
 
   const getDatabaseErrorMessage = (error) => {
     const raw = `${error?.code || ''} ${error?.message || ''}`.toLowerCase();
@@ -34,6 +57,7 @@ export default function CartScreen({ navigation, currentUsername }) {
 
       await push(ref(db, 'cartOrders'), {
         username: currentUsername || 'anonimo',
+        workshopId: currentWorkshop,
         items: cart.map(item => ({
           id: item.id,
           title: item.title,
