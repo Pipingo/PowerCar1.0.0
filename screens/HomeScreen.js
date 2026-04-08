@@ -1,17 +1,50 @@
-import React, { useContext } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, SafeAreaView } from 'react-native';
+import React, { useContext, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, SafeAreaView, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { WorkshopContext } from '../WorkshopContext';
 
 export default function HomeScreen({ navigation }) {
 
-// 🆕 Multi-Tenant: Obtener taller actual del contexto
 const { currentWorkshop } = useContext(WorkshopContext);
 
+// 🔥 ANIMACIÓN SEGURA
+const fadeAnim = useRef(new Animated.Value(0)).current;
+const slideAnim = useRef(new Animated.Value(30)).current;
+
+useEffect(() => {
+  Animated.parallel([
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 600,
+      useNativeDriver: true
+    }),
+    Animated.timing(slideAnim, {
+      toValue: 0,
+      duration: 600,
+      useNativeDriver: true
+    })
+  ]).start();
+}, []);
+
+// 🔥 DATA
+const stats = [
+  { icon: 'car-sport', number: '12', label: 'Vehículos hoy' },
+  { icon: 'calendar', number: '5', label: 'Citas' },
+  { icon: 'build', number: '3', label: 'En proceso' },
+  { icon: 'cash', number: '$420', label: 'Ingresos' }
+];
+
+const quickActions = [
+  { icon: 'add-circle', label: 'Nueva Orden', screen: 'Orders' },
+  { icon: 'calendar', label: 'Agendar Cita', screen: 'Appointment' },
+  { icon: 'people', label: 'Clientes', screen: 'Clients' },
+  { icon: 'cube', label: 'Inventario', screen: 'Inventory' }
+];
+
 const features = [
-{ icon: 'construct', text: 'Herramientas Avanzadas' },
-{ icon: 'time', text: 'Servicio Rápido' },
-{ icon: 'shield-checkmark', text: 'Garantía de Calidad' }
+{ icon: 'construct', text: 'Herramientas avanzadas y tecnología moderna' },
+{ icon: 'time', text: 'Procesos optimizados para servicio rápido' },
+{ icon: 'shield-checkmark', text: 'Garantía en cada reparación realizada' }
 ];
 
 const services = [
@@ -22,396 +55,238 @@ const services = [
 ];
 
 const benefits = [
-'Más de 15 años de experiencia',
-'Mecánicos certificados',
-'Equipos de diagnóstico modernos',
-'Garantía en todos los servicios'
+'Más de 15 años de experiencia en el sector automotriz',
+'Mecánicos certificados y altamente capacitados',
+'Equipos de diagnóstico de última generación',
+'Garantía total en todos los servicios realizados'
+];
+
+const recentActivity = [
+  { icon: 'checkmark-circle', text: 'Orden #123 completada', time: 'Hace 5 min' },
+  { icon: 'car', text: 'Nuevo vehículo registrado', time: 'Hace 20 min' },
+  { icon: 'calendar', text: 'Cita agendada', time: 'Hace 1h' }
 ];
 
 return (
 
 <SafeAreaView style={{flex:1}}>
-{/* 🆕 Multi-Tenant Header - Mostrar taller actual */}
-<View style={styles.workshopHeader}>
-  <Ionicons name="storefront" size={16} color="#ff3b30" />
-  <Text style={styles.workshopTitle}>{currentWorkshop || 'Taller'}</Text>
+
+<View style={styles.header}>
+  <View>
+    <Text style={styles.greeting}>Bienvenido 👋</Text>
+    <Text style={styles.workshop}>{currentWorkshop || 'Taller'}</Text>
+  </View>
+
+  <TouchableOpacity style={styles.notification} activeOpacity={0.7}>
+    <Ionicons name="notifications" size={22} color="#fff" />
+    <View style={styles.badge}/>
+  </TouchableOpacity>
 </View>
 
-<ScrollView
-style={styles.container}
-showsVerticalScrollIndicator={false}
-contentContainerStyle={{ paddingBottom: 45 }}
->
+<ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
 
-<View style={styles.headerContainer}>
+<Animated.View style={{
+  opacity: fadeAnim,
+  transform: [{ translateY: slideAnim }]
+}}>
+
 <Image
 source={require('../assets/BannerPowerCar.png')}
-style={styles.logo}
-resizeMode="cover"
+style={styles.banner}
 />
+
+<View style={styles.descriptionBox}>
+  <Text style={styles.title}>
+    Mantenimiento <Text style={styles.brand}>Profesional</Text>
+  </Text>
+
+  <Text style={styles.subtitle}>
+    Nuestro taller automotriz ofrece soluciones completas en reparación,
+    diagnóstico y mantenimiento de vehículos.
+  </Text>
 </View>
 
-<View style={styles.hero}>
+{/* 🔥 DASHBOARD */}
+<View style={styles.statsContainer}>
+  {stats.map((item,index)=>(
+    <TouchableOpacity key={index} style={styles.statCard} activeOpacity={0.7}>
+      <Ionicons name={item.icon} size={20} color="#ff3b30"/>
+      <Text style={styles.statNumber}>{item.number}</Text>
+      <Text style={styles.statLabel}>{item.label}</Text>
+    </TouchableOpacity>
+  ))}
+</View>
 
-<Text style={styles.title}>
-Mantenimiento <Text style={styles.brand}>Profesional</Text>
-</Text>
+{/* 🔥 ACCIONES */}
+<Text style={styles.sectionTitle}>Acciones rápidas</Text>
 
-<Text style={styles.subtitle}>
-Expertos en reparación, mantenimiento y diagnóstico automotriz.
-Utilizamos tecnología moderna y mecánicos especializados para
-garantizar el mejor rendimiento y seguridad de tu vehículo.
-</Text>
+<View style={styles.actionsContainer}>
+  {quickActions.map((item,index)=>(
+    <TouchableOpacity 
+      key={index} 
+      style={styles.actionBtn}
+      onPress={()=>navigation.navigate(item.screen)}
+      activeOpacity={0.7}
+    >
+      <Ionicons name={item.icon} size={24} color="#fff"/>
+      <Text style={styles.actionText}>{item.label}</Text>
+    </TouchableOpacity>
+  ))}
+</View>
 
+{/* 🔥 FEATURES */}
 <View style={styles.features}>
-
 {features.map((feature,index)=>(
 <View key={index} style={styles.featureCard}>
-<Ionicons name={feature.icon} size={30} color="#ff3b30"/>
+<Ionicons name={feature.icon} size={28} color="#ff3b30"/>
 <Text style={styles.featureText}>{feature.text}</Text>
 </View>
 ))}
-
 </View>
 
-<TouchableOpacity
-style={styles.primaryBtn}
-onPress={()=>navigation.navigate('Services')}
->
-<Text style={styles.primaryBtnText}>Nuestros Servicios</Text>
-</TouchableOpacity>
-
-<TouchableOpacity
-style={styles.secondaryBtn}
-onPress={()=>navigation.navigate('Appointment')}
->
-<Text style={styles.secondaryBtnText}>Agendar Cita</Text>
-</TouchableOpacity>
-
-</View>
-
+{/* 🔥 SERVICIOS */}
 <View style={styles.section}>
-
 <Text style={styles.sectionTitle}>Servicios Destacados</Text>
 
 <View style={styles.serviceGrid}>
-
 {services.map((service,index)=>(
 <View key={index} style={styles.serviceCard}>
 <Ionicons name={service.icon} size={32} color="#ff3b30"/>
 <Text style={styles.serviceText}>{service.title}</Text>
 </View>
 ))}
-
+</View>
 </View>
 
-</View>
-
+{/* 🔥 BENEFICIOS */}
 <View style={styles.section}>
-
 <Text style={styles.sectionTitle}>¿Por qué elegirnos?</Text>
 
 {benefits.map((item,index)=>(
 <View key={index} style={styles.benefitRow}>
-
-<Image
-source={require('../assets/check.png')}
-style={styles.checkIcon}
-/>
-
+<Ionicons name="checkmark-circle" size={18} color="#22c55e"/>
 <Text style={styles.benefitText}>{item}</Text>
-
 </View>
 ))}
+</View>
 
+{/* 🔥 CÓMO FUNCIONA */}
+<View style={styles.section}>
+<Text style={styles.sectionTitle}>¿Cómo funciona?</Text>
+
+<Text style={styles.infoText}>1. El cliente agenda una cita o llega al taller.</Text>
+<Text style={styles.infoText}>2. Se realiza un diagnóstico completo del vehículo.</Text>
+<Text style={styles.infoText}>3. Se genera una orden de trabajo detallada.</Text>
+<Text style={styles.infoText}>4. Se ejecuta la reparación con control de calidad.</Text>
+<Text style={styles.infoText}>5. Se entrega el vehículo con garantía.</Text>
+
+</View>
+
+{/* 🔥 ACTIVIDAD */}
+<Text style={styles.sectionTitle}>Actividad reciente</Text>
+
+<View style={styles.activityContainer}>
+  {recentActivity.map((item,index)=>(
+    <View key={index} style={styles.activityItem}>
+      <Ionicons name={item.icon} size={20} color="#ff3b30"/>
+      <View style={{marginLeft:10}}>
+        <Text style={styles.activityText}>{item.text}</Text>
+        <Text style={styles.activityTime}>{item.time}</Text>
+      </View>
+    </View>
+  ))}
 </View>
 
 <View style={styles.footer}>
-
-<Text style={styles.footerTitle}>Power<Text style={styles.brandCar}>CAR</Text> Taller Automotriz</Text>
-
-<Text style={styles.footerDescription}>
-Brindamos soluciones automotrices completas con tecnología moderna y un equipo altamente capacitado.
-Nuestra prioridad es la seguridad y el rendimiento de tu vehículo.
-</Text>
-
-<View style={styles.divider}/>
-
-<View style={styles.contactRow}>
-<Ionicons name="call-outline" size={18} color="#ff3b30"/>
-<Text style={styles.footerText}>8888-8888</Text>
+<Text style={styles.footerText}>PowerCAR © 2026</Text>
 </View>
 
-<View style={styles.contactRow}>
-<Ionicons name="mail-outline" size={18} color="#ff3b30"/>
-<Text style={styles.footerText}>taller@powercar.com</Text>
-</View>
-
-<View style={styles.contactRow}>
-<Ionicons name="location-outline" size={18} color="#ff3b30"/>
-<Text style={styles.footerText}>Costa Rica</Text>
-</View>
-
-<View style={styles.divider}/>
-
-<View style={styles.socialContainer}>
-
-<TouchableOpacity style={styles.socialBtn}>
-<Ionicons name="logo-facebook" size={22} color="#3b82f6"/>
-</TouchableOpacity>
-
-<TouchableOpacity style={styles.socialBtn}>
-<Ionicons name="logo-instagram" size={22} color="#e1306c"/>
-</TouchableOpacity>
-
-<TouchableOpacity style={styles.socialBtn}>
-<Ionicons name="logo-whatsapp" size={22} color="#22c55e"/>
-</TouchableOpacity>
-
-</View>
-
-<View style={styles.divider}/>
-
-<Text style={styles.copy}>
-© 2026 Power<Text style={styles.brandCar}>CAR</Text> - Todos los derechos reservados
-</Text>
-
-</View>
+</Animated.View>
 
 </ScrollView>
 </SafeAreaView>
-
 );
 }
 
 const styles = StyleSheet.create({
 
-container:{
-flex:1,
-backgroundColor:'#0f172a'
-},
+container:{ flex:1, backgroundColor:'#0f172a' },
 
-// 🆕 Multi-Tenant: Header del taller
-workshopHeader:{
-backgroundColor:'#1e293b',
+header:{
 flexDirection:'row',
+justifyContent:'space-between',
 alignItems:'center',
-justifyContent:'center',
-paddingVertical:12,
-paddingHorizontal:20,
-borderBottomWidth:1,
-borderBottomColor:'#334155'
-},
-
-workshopTitle:{
-fontWeight:'600',
-fontSize:14,
-color:'#cbd5e1',
-marginLeft:8,
-textTransform:'uppercase',
-letterSpacing:0.5
-},
-
-headerContainer:{
-margin:15,
-borderRadius:22,
-overflow:'hidden'
-},
-
-logo:{
-width:'100%',
-height:210,
-borderRadius:22
-},
-
-hero:{
-paddingHorizontal:25,
-alignItems:'center'
-},
-
-title:{
-fontSize:30,
-fontWeight:'bold',
-color:'#fff',
-textAlign:'center'
-},
-
-brand:{
-color:'#ff3b30'
-},
-
-subtitle:{
-fontSize:16,
-color:'#cbd5f5',
-textAlign:'center',
-marginTop:10,
-lineHeight:22
-},
-
-features:{
-flexDirection:'row',
-marginTop:30
-},
-
-featureCard:{
-backgroundColor:'#1e293b',
-flex:1,
-marginHorizontal:6,
-padding:18,
-borderRadius:16,
-alignItems:'center',
-shadowColor:'#000',
-shadowOpacity:0.4,
-shadowRadius:5,
-elevation:6
-},
-
-featureText:{
-color:'#e2e8f0',
-marginTop:8,
-fontSize:13,
-textAlign:'center'
-},
-
-primaryBtn:{
-backgroundColor:'#ff3b30',
-paddingVertical:16,
-paddingHorizontal:45,
-borderRadius:16,
-marginTop:28
-},
-
-primaryBtnText:{
-color:'#fff',
-fontWeight:'bold',
-fontSize:16
-},
-
-secondaryBtn:{
-borderColor:'#ff3b30',
-borderWidth:2,
-paddingVertical:15,
-paddingHorizontal:45,
-borderRadius:16,
-marginTop:15
-},
-
-secondaryBtnText:{
-color:'#ff3b30',
-fontWeight:'bold',
-fontSize:16
-},
-
-section:{
-marginTop:40,
-paddingHorizontal:25
-},
-
-sectionTitle:{
-fontSize:22,
-fontWeight:'bold',
-color:'#fff',
-marginBottom:18
-},
-
-serviceGrid:{
-flexDirection:'row',
-flexWrap:'wrap',
-justifyContent:'space-between'
-},
-
-serviceCard:{
-backgroundColor:'#1e293b',
-width:'48%',
 padding:20,
-borderRadius:16,
-marginBottom:15,
-alignItems:'center'
+backgroundColor:'#1e293b'
 },
 
-serviceText:{
-color:'#fff',
-marginTop:10,
-textAlign:'center'
+greeting:{ color:'#94a3b8' },
+workshop:{ color:'#fff', fontWeight:'bold', fontSize:18 },
+
+notification:{ backgroundColor:'#0f172a', padding:10, borderRadius:12 },
+badge:{ position:'absolute', top:5, right:5, width:8, height:8, backgroundColor:'#ff3b30', borderRadius:10 },
+
+banner:{ width:'90%', height:180, borderRadius:20, alignSelf:'center', marginVertical:15 },
+
+descriptionBox:{ paddingHorizontal:20 },
+
+title:{ fontSize:26, color:'#fff', fontWeight:'bold' },
+brand:{ color:'#ff3b30' },
+
+subtitle:{ color:'#cbd5f5', marginTop:10, lineHeight:20 },
+
+statsContainer:{ flexDirection:'row', flexWrap:'wrap', justifyContent:'space-between', padding:20 },
+
+statCard:{ 
+backgroundColor:'#1e293b', 
+width:'48%', 
+padding:15, 
+borderRadius:16, 
+marginBottom:12,
+elevation:5
 },
 
-benefitRow:{
-flexDirection:'row',
-alignItems:'center',
-marginBottom:12
+statNumber:{ color:'#fff', fontWeight:'bold', fontSize:18 },
+statLabel:{ color:'#94a3b8', fontSize:12 },
+
+sectionTitle:{ color:'#fff', fontSize:18, fontWeight:'bold', marginTop:20, marginLeft:20 },
+
+actionsContainer:{ flexDirection:'row', flexWrap:'wrap', justifyContent:'space-between', padding:20 },
+
+actionBtn:{ 
+backgroundColor:'#ff3b30', 
+width:'48%', 
+padding:18, 
+borderRadius:16, 
+alignItems:'center', 
+marginBottom:10,
+elevation:5
 },
 
-checkIcon:{
-width:18,
-height:18,
-marginRight:10,
-resizeMode:'contain'
-},
+actionText:{ color:'#fff', marginTop:5 },
 
-benefitText:{
-color:'#e2e8f0'
-},
+features:{ flexDirection:'row', paddingHorizontal:20, marginTop:10 },
 
-footer:{
-marginTop:50,
-padding:30,
-backgroundColor:'#1e293b',
-borderTopLeftRadius:30,
-borderTopRightRadius:30
-},
+featureCard:{ flex:1, backgroundColor:'#1e293b', margin:5, padding:15, borderRadius:14, alignItems:'center' },
+featureText:{ color:'#e2e8f0', marginTop:5, fontSize:12, textAlign:'center' },
 
-footerTitle:{
-color:'#fff',
-fontSize:20,
-fontWeight:'bold',
-textAlign:'center'
-},
+section:{ paddingHorizontal:20, marginTop:20 },
 
-brandCar:{
-color:'#ff3b30'
-},
+serviceGrid:{ flexDirection:'row', flexWrap:'wrap', justifyContent:'space-between' },
+serviceCard:{ backgroundColor:'#1e293b', width:'48%', padding:15, borderRadius:14, marginBottom:10, alignItems:'center' },
+serviceText:{ color:'#fff', marginTop:5 },
 
-footerDescription:{
-color:'#cbd5f5',
-textAlign:'center',
-marginTop:10,
-fontSize:14,
-lineHeight:20
-},
+benefitRow:{ flexDirection:'row', alignItems:'center', marginBottom:10 },
+benefitText:{ color:'#e2e8f0', marginLeft:8 },
 
-divider:{
-height:1,
-backgroundColor:'#334155',
-marginVertical:16
-},
+infoText:{ color:'#cbd5f5', marginBottom:6 },
 
-contactRow:{
-flexDirection:'row',
-alignItems:'center',
-marginVertical:4
-},
+activityContainer:{ padding:20 },
+activityItem:{ flexDirection:'row', marginBottom:12 },
+activityText:{ color:'#fff' },
+activityTime:{ color:'#64748b', fontSize:12 },
 
-footerText:{
-color:'#cbd5f5',
-marginLeft:8
-},
-
-socialContainer:{
-flexDirection:'row',
-justifyContent:'center',
-gap:20
-},
-
-socialBtn:{
-backgroundColor:'#0f172a',
-padding:12,
-borderRadius:50
-},
-
-copy:{
-textAlign:'center',
-color:'#64748b',
-fontSize:12
-}
+footer:{ alignItems:'center', marginVertical:30 },
+footerText:{ color:'#64748b' }
 
 });
