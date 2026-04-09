@@ -1,5 +1,14 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, SafeAreaView } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Alert,
+  SafeAreaView
+} from 'react-native';
 import { db } from '../firebaseConfig';
 import { ref, onValue, get, push } from 'firebase/database';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,7 +16,6 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { WorkshopContext } from '../WorkshopContext';
 
 export default function AppointmentScreen({ navigation, currentUsername }) {
-  // 🆕 Multi-Tenant
   const { currentWorkshop } = useContext(WorkshopContext);
   const [appointments, setAppointments] = useState([]);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -25,10 +33,11 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
   });
 
   const formatDate = (date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  };
+
+  const formatTime = (date) => {
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   };
 
   const handleDateChange = (event, selectedDate) => {
@@ -36,12 +45,6 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
     if (selectedDate) {
       setForm((prev) => ({ ...prev, date: formatDate(selectedDate) }));
     }
-  };
-
-  const formatTime = (date) => {
-    const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    return `${hours}:${minutes}`;
   };
 
   const handleTimeChange = (event, selectedTime) => {
@@ -53,7 +56,7 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
 
   useEffect(() => {
     loadAppointments();
-  }, [currentWorkshop]); // 🆕 Re-cargar cuando cambia de taller
+  }, [currentWorkshop]);
 
   useEffect(() => {
     if (!currentUsername) return;
@@ -68,7 +71,11 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
 
       if (v) {
         const vehicleStr = [v.marca, v.modelo, v.anno, v.tipo].filter(Boolean).join(' ');
-        setForm((prev) => ({ ...prev, vehicle: vehicleStr, plate: v.placa || '' }));
+        setForm((prev) => ({
+          ...prev,
+          vehicle: vehicleStr,
+          plate: v.placa || ''
+        }));
       }
     });
 
@@ -80,52 +87,36 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
       const snapshot = await get(ref(db, 'appointments'));
       const data = snapshot.val() || {};
       const apps = Object.entries(data).map(([id, value]) => ({ id, ...value }));
-      // 🆕 Multi-Tenant: Filtrar por email AND workshopId
-      setAppointments(apps.filter((app) => 
-        app.email === currentUsername && app.workshopId === currentWorkshop
-      ));
+
+      setAppointments(
+        apps.filter(
+          (app) =>
+            app.email === currentUsername &&
+            app.workshopId === currentWorkshop
+        )
+      );
     } catch (error) {
       Alert.alert('Error', 'No se pudieron cargar las citas.');
     }
   };
 
   const handleSubmit = async () => {
-    if (!form.name.trim()) {
-      Alert.alert('Error', 'El nombre es requerido.');
-      return;
-    }
-
-    if (!form.date) {
-      Alert.alert('Error', 'Debes seleccionar una fecha.');
-      return;
-    }
-
-    if (!form.time) {
-      Alert.alert('Error', 'Debes seleccionar una hora.');
-      return;
-    }
+    if (!form.name.trim()) return Alert.alert('Error', 'El nombre es requerido.');
+    if (!form.date) return Alert.alert('Error', 'Debes seleccionar una fecha.');
+    if (!form.time) return Alert.alert('Error', 'Debes seleccionar una hora.');
 
     const today = new Date().toISOString().split('T')[0];
 
-    if (form.date < today) {
-      Alert.alert('Error', 'La fecha no puede ser en el pasado.');
-      return;
-    }
+    if (form.date < today) return Alert.alert('Error', 'La fecha no puede ser en el pasado.');
+    if (form.time < '08:00' || form.time > '17:00') return Alert.alert('Error', 'Hora entre 08:00 y 17:00.');
 
-    if (form.time < '08:00' || form.time > '17:00') {
-      Alert.alert('Error', 'La hora debe estar entre 08:00 y 17:00.');
-      return;
-    }
+    const exists = appointments.some(
+      (app) => app.date === form.date && app.time === form.time
+    );
 
-    const exists = appointments.some((app) => app.date === form.date && app.time === form.time);
-
-    if (exists) {
-      Alert.alert('Error', 'Ya hay una cita en esa fecha y hora.');
-      return;
-    }
+    if (exists) return Alert.alert('Error', 'Ya existe una cita en ese horario.');
 
     try {
-      // 🆕 Multi-Tenant: Agregar workshopId a la nueva cita
       await push(ref(db, 'appointments'), {
         ...form,
         email: currentUsername,
@@ -133,7 +124,7 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
         status: 'Pendiente'
       });
 
-      Alert.alert('Éxito', 'Cita agendada correctamente.');
+      Alert.alert('✅ Cita agendada', 'Tu cita fue registrada correctamente');
 
       const vehicleStr = profileVehicle
         ? [profileVehicle.marca, profileVehicle.modelo, profileVehicle.anno, profileVehicle.tipo].filter(Boolean).join(' ')
@@ -150,113 +141,99 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
       });
 
       loadAppointments();
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'No se pudo agendar la cita.');
     }
   };
 
   const getStatusClass = (status) => {
     switch (status) {
-      case 'Pendiente':
-        return styles.pending;
+      case 'Pendiente': return styles.pending;
       case 'En revision':
-      case 'En revisión':
-        return styles.inReview;
-      case 'Listo':
-        return styles.ready;
-      default:
-        return styles.pending;
+      case 'En revisión': return styles.inReview;
+      case 'Listo': return styles.ready;
+      default: return styles.pending;
     }
   };
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
+
         <View style={styles.header}>
           <TouchableOpacity onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))}>
             <Ionicons name="arrow-back" size={26} color="#fff" />
           </TouchableOpacity>
-
           <Text style={styles.headerText}>Citas</Text>
         </View>
 
         <Text style={styles.subtitle}>
-          Consulta el estado de tus citas y agenda nuevos servicios para tu vehículo.
+          Consulta el estado de tus citas y agenda nuevos servicios.
         </Text>
 
-        <View style={styles.tableCard}>
-          <ScrollView horizontal>
-            <View>
-              <View style={styles.tableHeader}>
-                <Text style={styles.tableHeaderText}>Nombre</Text>
-                <Text style={styles.tableHeaderText}>Fecha</Text>
-                <Text style={styles.tableHeaderText}>Hora</Text>
-                <Text style={styles.tableHeaderText}>Vehículo</Text>
-                <Text style={styles.tableHeaderText}>Estado</Text>
+        {/* CARDS */}
+        {appointments.map((app) => (
+          <TouchableOpacity key={app.id} activeOpacity={0.85} style={styles.card}>
+
+            <View style={styles.cardHeader}>
+              <Ionicons name="calendar" size={18} color="#ff3b30" />
+              
+              <View style={{ marginLeft: 8 }}>
+                <Text style={styles.cardDate}>{app.date}</Text>
+                <Text style={styles.cardTime}>{app.time}</Text>
               </View>
-
-              {appointments.map((app) => (
-                <View key={app.id} style={styles.tableRow}>
-                  <Text style={styles.tableCell}>{app.name}</Text>
-                  <Text style={styles.tableCell}>{app.date}</Text>
-                  <Text style={styles.tableCell}>{app.time}</Text>
-                  <Text style={styles.tableCell}>{app.vehicle}</Text>
-
-                  <Text style={[styles.tableCell, getStatusClass(app.status)]}>{app.status}</Text>
-                </View>
-              ))}
             </View>
-          </ScrollView>
-        </View>
+
+            <Text style={styles.cardText}>
+              <Ionicons name="person" size={14} color="#9ca3af" /> {app.name}
+            </Text>
+
+            <Text style={styles.cardText}>
+              <Ionicons name="car" size={14} color="#9ca3af" /> {app.vehicle}
+            </Text>
+
+            <View style={styles.statusBadge}>
+              <Text style={[styles.statusText, getStatusClass(app.status)]}>
+                {app.status}
+              </Text>
+            </View>
+
+          </TouchableOpacity>
+        ))}
 
         <Text style={styles.sectionTitle}>Agendar Cita</Text>
 
         <Text style={styles.label}>Nombre</Text>
-        <TextInput
-          style={styles.input}
-          value={form.name}
-          placeholder="Tu Nombre"
-          placeholderTextColor="#94a3b8"
+        <TextInput style={styles.input} value={form.name} placeholder="Tu Nombre" placeholderTextColor="#6b7280"
           onChangeText={(text) => setForm({ ...form, name: text })}
         />
 
         <Text style={styles.label}>Teléfono</Text>
-        <TextInput
-          style={styles.input}
-          value={form.phone}
-          placeholder="Tu Teléfono"
-          placeholderTextColor="#94a3b8"
+        <TextInput style={styles.input} value={form.phone} placeholder="Tu Teléfono" placeholderTextColor="#6b7280"
           keyboardType="phone-pad"
           onChangeText={(text) => setForm({ ...form, phone: text })}
         />
 
         <Text style={styles.label}>Fecha</Text>
         <TouchableOpacity style={styles.input} onPress={() => setShowDatePicker(true)}>
-          <Text style={form.date ? styles.inputText : styles.placeholderText}>{form.date || 'Seleccionar fecha'}</Text>
+          <Text style={form.date ? styles.inputText : styles.placeholderText}>
+            {form.date || 'Seleccionar fecha'}
+          </Text>
         </TouchableOpacity>
 
         {showDatePicker && (
-          <DateTimePicker
-            value={form.date ? new Date(`${form.date}T00:00:00`) : new Date()}
-            mode="date"
-            minimumDate={new Date()}
-            onChange={handleDateChange}
-          />
+          <DateTimePicker value={new Date()} mode="date" minimumDate={new Date()} onChange={handleDateChange} />
         )}
 
         <Text style={styles.label}>Hora</Text>
-
         <TouchableOpacity style={styles.input} onPress={() => setShowTimePicker(true)}>
-          <Text style={form.time ? styles.inputText : styles.placeholderText}>{form.time || 'Seleccionar hora'}</Text>
+          <Text style={form.time ? styles.inputText : styles.placeholderText}>
+            {form.time || 'Seleccionar hora'}
+          </Text>
         </TouchableOpacity>
 
         {showTimePicker && (
-          <DateTimePicker
-            value={new Date()}
-            mode="time"
-            is24Hour={true}
-            onChange={handleTimeChange}
-          />
+          <DateTimePicker value={new Date()} mode="time" is24Hour={true} onChange={handleTimeChange} />
         )}
 
         <Text style={styles.label}>Vehículo</Text>
@@ -264,19 +241,16 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
         {profileVehicle ? (
           <View style={styles.vehicleCard}>
             <Ionicons name="car" size={18} color="#ff3b30" />
-
             <View style={{ marginLeft: 10 }}>
               <Text style={styles.vehicleText}>
                 {[profileVehicle.marca, profileVehicle.modelo, profileVehicle.anno, profileVehicle.tipo].filter(Boolean).join(' ')}
               </Text>
-
               <Text style={styles.vehiclePlate}>Placa: {profileVehicle.placa}</Text>
             </View>
           </View>
         ) : (
           <View style={styles.vehicleCard}>
             <Ionicons name="alert-circle" size={18} color="#f87171" />
-
             <Text style={styles.vehicleNoData}>No tienes vehículo registrado.</Text>
           </View>
         )}
@@ -284,6 +258,7 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
         <TouchableOpacity style={styles.btn} onPress={handleSubmit}>
           <Text style={styles.btnText}>Agendar Cita</Text>
         </TouchableOpacity>
+
       </ScrollView>
     </SafeAreaView>
   );
@@ -292,8 +267,8 @@ export default function AppointmentScreen({ navigation, currentUsername }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0f172a',
-    padding: 20
+    backgroundColor: '#0b1220',
+    paddingHorizontal: 18
   },
 
   contentContainer: {
@@ -303,122 +278,142 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 15
-  },
-
-  headerText: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: '#fff',
-    marginLeft: 10
-  },
-
-  subtitle: {
-    color: '#cbd5f5',
-    textAlign: 'center',
     marginBottom: 20
   },
 
-  tableCard: {
-    backgroundColor: '#1e293b',
-    borderRadius: 14,
-    padding: 10,
-    marginBottom: 30
-  },
-
-  tableHeader: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: '#334155',
-    paddingBottom: 8
-  },
-
-  tableHeaderText: {
-    flex: 1,
-    color: '#94a3b8',
-    fontWeight: 'bold',
-    textAlign: 'center',
-    fontSize: 12
-  },
-
-  tableRow: {
-    flexDirection: 'row',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#334155'
-  },
-
-  tableCell: {
-    flex: 1,
-    textAlign: 'center',
-    color: '#e2e8f0',
-    fontSize: 12
-  },
-
-  pending: { color: '#f59e0b' },
-  inReview: { color: '#3b82f6' },
-  ready: { color: '#22c55e' },
-
-  sectionTitle: {
-    fontSize: 22,
+  headerText: {
+    fontSize: 28,
     fontWeight: 'bold',
     color: '#fff',
-    marginBottom: 10,
+    marginLeft: 12
+  },
+
+  subtitle: {
+    color: '#94a3b8',
+    textAlign: 'center',
+    marginBottom: 25,
+    fontSize: 13,
+    lineHeight: 18
+  },
+
+  card: {
+    backgroundColor: '#111827',
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 12,
+    borderLeftWidth: 3,
+    borderLeftColor: '#ff3b30'
+  },
+
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10
+  },
+
+  cardDate: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 16
+  },
+
+  cardTime: {
+    color: '#9ca3af',
+    fontSize: 13
+  },
+
+  cardText: {
+    color: '#9ca3af',
+    marginBottom: 5
+  },
+
+  statusBadge: {
+    marginTop: 10,
+    backgroundColor: '#0f172a',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    alignSelf: 'flex-start'
+  },
+
+  statusText: {
+    fontWeight: '600'
+  },
+
+  pending: { color: '#facc15' },
+  inReview: { color: '#38bdf8' },
+  ready: { color: '#4ade80' },
+
+  sectionTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 18,
+    marginTop: 10,
     textAlign: 'center'
   },
 
   label: {
-    color: '#cbd5f5',
-    marginBottom: 5
+    color: '#9ca3af',
+    marginBottom: 6
   },
 
   input: {
-    backgroundColor: '#1e293b',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 45,
+    backgroundColor: '#111827',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 50,
     justifyContent: 'center',
-    marginBottom: 15,
-    color: '#fff'
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: '#1f2937',
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3
   },
 
   inputText: { color: '#fff' },
-  placeholderText: { color: '#94a3b8' },
+  placeholderText: { color: '#6b7280' },
 
   vehicleCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1e293b',
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 15
+    backgroundColor: '#111827',
+    padding: 14,
+    borderRadius: 14,
+    marginBottom: 20
   },
 
   vehicleText: {
     color: '#fff',
-    fontWeight: 'bold'
+    fontWeight: '600'
   },
 
   vehiclePlate: {
-    color: '#94a3b8',
+    color: '#6b7280',
     fontSize: 12
   },
 
   vehicleNoData: {
     color: '#f87171',
-    marginLeft: 8
+    marginLeft: 10
   },
 
   btn: {
     backgroundColor: '#ff3b30',
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center'
+    paddingVertical: 18,
+    borderRadius: 18,
+    alignItems: 'center',
+    shadowColor: '#ff3b30',
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
+    elevation: 10
   },
 
   btnText: {
     color: '#fff',
     fontWeight: 'bold',
-    fontSize: 16
+    fontSize: 17
   }
 });
