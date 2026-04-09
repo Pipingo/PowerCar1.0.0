@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import { db } from '../firebaseConfig';
 import { ref, get } from 'firebase/database';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, Image } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  SafeAreaView,
+  Image
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getUserWorkshops } from '../workshopFilters';
 
@@ -13,6 +21,7 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [focus, setFocus] = useState(null);
 
   const handleLogin = async () => {
 
@@ -24,116 +33,64 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
     }
 
     setLoading(true);
-    let authenticatedRole = null;
 
     try {
-
       const userRef = ref(db, `registeredUsers/${cleanUsername}`);
       const snapshot = await get(userRef);
 
       if (snapshot.exists()) {
-
         const user = snapshot.val();
-        const userRole = ALLOWED_ROLES.includes(user.role) ? user.role : 'user';
+        const role = ALLOWED_ROLES.includes(user.role) ? user.role : 'user';
 
         if (user.password === password) {
-          authenticatedRole = userRole;
           setCurrentUsername(cleanUsername);
           setError('');
-          
-          // 🆕 Obtener workshops del usuario (Multi-Tenant)
+
           try {
             const workshops = await getUserWorkshops(cleanUsername);
-            
-            if (workshops && Object.keys(workshops).length > 0) {
-              // Usuario tiene talleres asignados
-              if (onWorkshopsReceived) {
-                onWorkshopsReceived(authenticatedRole, workshops, cleanUsername);
-              }
-            } else {
-              // Usuario sin talleres (fallback al taller principal)
-              if (onWorkshopsReceived) {
-                onWorkshopsReceived(authenticatedRole, { 'Taller Principal': userRole }, cleanUsername);
-              }
-            }
-          } catch (workshopError) {
-            console.warn('Error obteniendo workshops, usando fallback:', workshopError);
-            // Fallback si getUserWorkshops falla
-            if (onWorkshopsReceived) {
-              onWorkshopsReceived(authenticatedRole, { 'Taller Principal': userRole }, cleanUsername);
-            }
+            onWorkshopsReceived(role, workshops || { 'Taller Principal': role }, cleanUsername);
+          } catch {
+            onWorkshopsReceived(role, { 'Taller Principal': role }, cleanUsername);
           }
-          
+
           return;
         }
-
       }
 
       const localUser = users.find(u => u.username === cleanUsername && u.password === password);
 
       if (localUser) {
-
-        const localRole = ALLOWED_ROLES.includes(localUser.role) ? localUser.role : 'user';
-        authenticatedRole = localRole;
+        const role = ALLOWED_ROLES.includes(localUser.role) ? localUser.role : 'user';
         setCurrentUsername(cleanUsername);
         setError('');
-        
-        // Para usuarios locales, asumir Taller Principal
-        if (onWorkshopsReceived) {
-          onWorkshopsReceived(authenticatedRole, { 'Taller Principal': localRole }, cleanUsername);
-        }
-        
+        onWorkshopsReceived(role, { 'Taller Principal': role }, cleanUsername);
         return;
-
       }
 
       setError('Usuario o contraseña incorrectos');
 
-    } catch (e) {
-
-      const localUser = users.find(u => u.username === cleanUsername && u.password === password);
-
-      if (localUser) {
-
-        const localRole = ALLOWED_ROLES.includes(localUser.role) ? localUser.role : 'user';
-        authenticatedRole = localRole;
-        setCurrentUsername(cleanUsername);
-        setError('');
-        
-        if (onWorkshopsReceived) {
-          onWorkshopsReceived(authenticatedRole, { 'Taller Principal': localRole }, cleanUsername);
-        }
-
-      } else {
-
-        setError('Error de conexión');
-
-      }
-
+    } catch {
+      setError('Error de conexión');
     } finally {
       setLoading(false);
     }
-
   };
 
   return (
-
 <SafeAreaView style={{flex:1}}>
 
 <View style={styles.container}>
 
 <View style={styles.hero}>
 
+<View style={styles.bannerContainer}>
 <Image
-source={require('../assets/user-icon.png')}
-style={styles.logo}
+source={require('../assets/BannerPowerCar.png')}
+style={styles.banner}
 />
+</View>
 
-<Text style={styles.title}>
-Power<Text style={styles.brand}>CAR</Text> App
-</Text>
-
-<Text style={styles.subtitle}>
+<Text style={styles.mainText}>
 Gestión inteligente de servicios automotrices
 </Text>
 
@@ -141,42 +98,63 @@ Gestión inteligente de servicios automotrices
 
 <View style={styles.card}>
 
-<View style={styles.inputContainer}>
-
-<Ionicons name="person-outline" size={20} color="#94a3b8"/>
-
+<View style={[
+styles.inputContainer,
+focus === 'user' && styles.inputFocus
+]}>
+<Ionicons name="person-outline" size={20} color="#64748b"/>
 <TextInput
 style={styles.input}
 placeholder="Usuario"
-placeholderTextColor="#94a3b8"
+placeholderTextColor="#64748b"
 value={username}
+onFocus={() => setFocus('user')}
+onBlur={() => setFocus(null)}
 onChangeText={setUsername}
 />
-
 </View>
 
-<View style={styles.inputContainer}>
-
-<Ionicons name="lock-closed-outline" size={20} color="#94a3b8"/>
-
+<View style={[
+styles.inputContainer,
+focus === 'pass' && styles.inputFocus
+]}>
+<Ionicons name="lock-closed-outline" size={20} color="#64748b"/>
 <TextInput
 style={styles.input}
 placeholder="Contraseña"
-placeholderTextColor="#94a3b8"
+placeholderTextColor="#64748b"
 value={password}
+onFocus={() => setFocus('pass')}
+onBlur={() => setFocus(null)}
 onChangeText={setPassword}
 secureTextEntry
 />
-
 </View>
 
-{error ? <Text style={styles.error}>{error}</Text> : null}
+{error ? (
+<View style={styles.errorBox}>
+<Ionicons name="warning-outline" size={18} color="#ff4d4d"/>
+<Text style={styles.errorText}>{error}</Text>
+</View>
+) : null}
 
-<TouchableOpacity style={[styles.loginBtn, loading && styles.loginBtnDisabled]} onPress={handleLogin} disabled={loading}>
-<Text style={styles.loginText}>{loading ? 'Cargando...' : 'Ingresar'}</Text>
+<TouchableOpacity
+style={[styles.loginBtn, loading && styles.loginBtnDisabled]}
+onPress={handleLogin}
+disabled={loading}
+activeOpacity={0.8}
+>
+<Text style={styles.loginText}>
+{loading ? 'Cargando...' : 'Ingresar'}
+</Text>
 </TouchableOpacity>
 
-<View style={styles.separator}/>
+{/* SEPARADOR */}
+<View style={styles.separatorContainer}>
+<View style={styles.line}/>
+<Text style={styles.separatorText}>o</Text>
+<View style={styles.line}/>
+</View>
 
 <TouchableOpacity style={styles.registerBtn} onPress={goToRegister}>
 <Text style={styles.registerText}>Crear Cuenta</Text>
@@ -191,76 +169,81 @@ secureTextEntry
 </View>
 
 <View style={styles.footer}>
-
 <Text style={styles.footerText}>
-Power<Text style={styles.brand}>CAR</Text> © 2026
+PowerCAR © 2026
 </Text>
-
 </View>
 
 </View>
 
 </SafeAreaView>
-
   );
-
 }
 
 const styles = StyleSheet.create({
 
 container:{
 flex:1,
-backgroundColor:'#0f172a',
+backgroundColor:'#0b1220',
 justifyContent:'center',
-padding:25
+padding:20
 },
 
 hero:{
 alignItems:'center',
-marginBottom:30
+marginBottom:30,
+marginTop:20
 },
 
-logo:{
-width:90,
-height:90,
-borderRadius:45,
-marginBottom:10
+bannerContainer:{
+width:'100%',
+backgroundColor:'#111827',
+borderRadius:20,
+padding:10,
+marginBottom:20,
+shadowColor:'#000',
+shadowOpacity:0.4,
+shadowRadius:10,
+elevation:8
 },
 
-title:{
-fontSize:30,
-fontWeight:'bold',
-color:'#fff'
+banner:{
+width:'100%',
+height:150,
+borderRadius:15,
+resizeMode:'cover'
 },
 
-brand:{
-color:'#ff3b30'
-},
-
-subtitle:{
-color:'#94a3b8',
-marginTop:5,
-fontSize:14
+mainText:{
+color:'#fff',
+fontSize:18,
+fontWeight:'600',
+textAlign:'center'
 },
 
 card:{
-backgroundColor:'#1e293b',
+backgroundColor:'#111827',
 borderRadius:20,
-padding:25,
-
+padding:22,
 shadowColor:'#000',
 shadowOpacity:0.4,
-shadowRadius:8,
+shadowRadius:10,
 elevation:10
 },
 
 inputContainer:{
 flexDirection:'row',
 alignItems:'center',
-backgroundColor:'#0f172a',
-borderRadius:12,
+backgroundColor:'#0b1220',
+borderRadius:14,
 paddingHorizontal:12,
-marginBottom:15
+marginBottom:15,
+borderWidth:1,
+borderColor:'#1f2937'
+},
+
+inputFocus:{
+borderColor:'#ff3b30'
 },
 
 input:{
@@ -270,23 +253,30 @@ color:'#fff',
 marginLeft:10
 },
 
-error:{
-color:'#ff4d4d',
-textAlign:'center',
+errorBox:{
+flexDirection:'row',
+alignItems:'center',
+backgroundColor:'rgba(255,59,48,0.1)',
+padding:10,
+borderRadius:10,
 marginBottom:10
+},
+
+errorText:{
+color:'#ff4d4d',
+marginLeft:6
 },
 
 loginBtn:{
 backgroundColor:'#ff3b30',
 paddingVertical:16,
-borderRadius:14,
+borderRadius:16,
 alignItems:'center',
 marginTop:10,
-
-shadowColor:'#000',
-shadowOpacity:0.4,
-shadowRadius:6,
-elevation:6
+shadowColor:'#ff3b30',
+shadowOpacity:0.5,
+shadowRadius:10,
+elevation:8
 },
 
 loginText:{
@@ -296,18 +286,28 @@ fontSize:16
 },
 
 loginBtnDisabled:{
-backgroundColor:'#ff3b30',
 opacity:0.6
 },
 
-separator:{
-height:1,
-backgroundColor:'#334155',
+separatorContainer:{
+flexDirection:'row',
+alignItems:'center',
 marginVertical:20
 },
 
+line:{
+flex:1,
+height:1,
+backgroundColor:'#1f2937'
+},
+
+separatorText:{
+color:'#64748b',
+marginHorizontal:10
+},
+
 registerBtn:{
-borderWidth:2,
+borderWidth:1.5,
 borderColor:'#ff3b30',
 paddingVertical:14,
 borderRadius:14,
@@ -330,11 +330,11 @@ color:'#94a3b8'
 
 footer:{
 alignItems:'center',
-marginTop:30
+marginTop:25
 },
 
 footerText:{
-color:'#64748b',
+color:'#6b7280',
 fontSize:12
 }
 
