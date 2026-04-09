@@ -16,7 +16,6 @@ import { CartContext } from '../CartContext';
 import { WorkshopContext } from '../WorkshopContext';
 import { getProductsByWorkshop } from '../workshopFilters';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { FadeInUp, BounceIn, Layout, useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 
 const defaultProducts = [
   { id: 1, title: 'Aceite Sintético Premium 5W-30', description: 'Protección total para tu motor, mejora el rendimiento y reduce desgaste.', price: '₡7.500 - ₡12.500', icon: require('../assets/products/aceite.png'), stock: 15, brand: 'MotorTech', type: 'Aceite', newArrival: true, entryDate: '2026-04-01' },
@@ -46,45 +45,35 @@ export default function ProductsScreen({ navigation }) {
 
   useEffect(() => { loadProducts(); }, [loadProducts]);
 
-  const handleAddToCart = useCallback((product, animationValue) => {
+  const handleAddToCart = useCallback((product) => {
     addToCart({ ...product, workshopId: currentWorkshop });
-    animationValue.value = withSpring(1.5, undefined, () => {
-      animationValue.value = withSpring(1);
-    });
     Alert.alert('Producto agregado', product.title);
   }, [addToCart, currentWorkshop]);
 
-  const renderItem = ({ item, index }) => {
+  const renderItem = ({ item }) => {
     const stockColor = item.stock > 10 ? '#22c55e' : '#f97316';
-    const scale = useSharedValue(1);
-    const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-
     return (
-      <Animated.View entering={FadeInUp.delay(index * 100)} layout={Layout.springify()} style={{ marginBottom: 20 }}>
-        <Pressable style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.97 : 1 }] }]}> 
-          <LinearGradient colors={['#1e293b', '#0f172a']} style={styles.card}>
-            <View style={styles.rowTop}>
-              <Animated.View entering={BounceIn.duration(600)} style={styles.iconBg}>
-                <Image source={item.icon} style={styles.icon} />
-              </Animated.View>
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={styles.title}>{item.title}</Text>
-                <Text style={styles.info}>Marca: {item.brand} | Tipo: {item.type}</Text>
-                <Text style={styles.price}><Ionicons name="pricetag" size={14} color="#ff3b30" /> {item.price}</Text>
-                <Text style={[styles.info, { color: stockColor }]}>{item.stock < 5 ? '¡Agotándose! Stock: ' + item.stock : 'Stock: ' + item.stock}</Text>
-                {item.newArrival && <Animated.Text entering={BounceIn} style={styles.newBadge}>¡Nuevo!</Animated.Text>}
-                <Text style={styles.entryDate}>Ingreso: {item.entryDate}</Text>
-              </View>
-              <TouchableOpacity onPress={() => handleAddToCart(item, scale)} activeOpacity={0.7} style={styles.addBtn}>
-                <Animated.View style={animatedStyle}>
-                  <Ionicons name="add-circle" size={36} color="#ff3b30" />
-                </Animated.View>
-              </TouchableOpacity>
+      <Pressable style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.97 : 1 }], marginBottom: 20 }]}>
+        <LinearGradient colors={['#1e293b', '#0f172a']} style={styles.card}>
+          <View style={styles.rowTop}>
+            <View style={styles.iconBg}>
+              <Image source={item.icon} style={styles.icon} />
             </View>
-            <Text style={styles.description}>{item.description}</Text>
-          </LinearGradient>
-        </Pressable>
-      </Animated.View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.title}>{item.title}</Text>
+              <Text style={styles.info}>Marca: {item.brand} | Tipo: {item.type}</Text>
+              <Text style={styles.price}><Ionicons name="pricetag" size={14} color="#ff3b30" /> {item.price}</Text>
+              <Text style={[styles.info, { color: stockColor }]}>{item.stock < 5 ? '¡Agotándose! Stock: ' + item.stock : 'Stock: ' + item.stock}</Text>
+              {item.newArrival && <Text style={styles.newBadge}>¡Nuevo!</Text>}
+              <Text style={styles.entryDate}>Ingreso: {item.entryDate}</Text>
+            </View>
+            <TouchableOpacity onPress={() => handleAddToCart(item)} activeOpacity={0.7} style={styles.addBtn}>
+              <Ionicons name="add-circle" size={36} color="#ff3b30" />
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.description}>{item.description}</Text>
+        </LinearGradient>
+      </Pressable>
     );
   };
 
