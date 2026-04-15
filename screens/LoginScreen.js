@@ -12,8 +12,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getUserWorkshops } from '../workshopFilters';
+import { ALLOWED_ROLES } from '../constants';
 
-const ALLOWED_ROLES = ['admin', 'mechanic', 'user'];
+const normalizeRole = (rawRole) => {
+  if (rawRole === 'workshop_admin') return 'admin';
+  return ALLOWED_ROLES.includes(rawRole) ? rawRole : 'user';
+};
 
 export default function LoginScreen({ setRole, goToRegister, users, goBack, setCurrentUsername, onWorkshopsReceived }) {
 
@@ -40,7 +44,7 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
 
       if (snapshot.exists()) {
         const user = snapshot.val();
-        const role = ALLOWED_ROLES.includes(user.role) ? user.role : 'user';
+        const role = normalizeRole(user.role);
 
         if (user.password === password) {
           setCurrentUsername(cleanUsername);
@@ -60,7 +64,7 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
       const localUser = users.find(u => u.username === cleanUsername && u.password === password);
 
       if (localUser) {
-        const role = ALLOWED_ROLES.includes(localUser.role) ? localUser.role : 'user';
+        const role = normalizeRole(localUser.role);
         setCurrentUsername(cleanUsername);
         setError('');
         onWorkshopsReceived(role, { 'Taller Principal': role }, cleanUsername);

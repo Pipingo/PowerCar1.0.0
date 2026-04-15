@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, TextInput, ActivityIndicator, SafeAreaView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, TextInput, ActivityIndicator, SafeAreaView, Image } from 'react-native';
 import { db } from '../firebaseConfig';
 import { ref, get, update, remove, push } from 'firebase/database';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WorkshopContext } from '../WorkshopContext';
+import * as ImagePicker from 'expo-image-picker';
 
 const initialProductForm = {
   name: '',
   price: '',
+  stock: '',
   status: 'Disponible',
   description: '',
   image: ''
@@ -16,7 +18,8 @@ const initialProductForm = {
 
 export default function AdminScreen({ setRole, currentRole, goToOnline }) {
   const insets = useSafeAreaInsets();
-  const { currentWorkshop } = useContext(WorkshopContext);
+  const { currentWorkshop, isUserAdminInCurrentWorkshop, getCurrentUserRole } = useContext(WorkshopContext);
+  const isWorkshopAdmin = isUserAdminInCurrentWorkshop();
   const [appointments, setAppointments] = useState([]);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -24,10 +27,66 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
   const [productForm, setProductForm] = useState(initialProductForm);
   const [editingProductId, setEditingProductId] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [dashboardWarning, setDashboardWarning] = useState('');
+
+  const requestGalleryPermission = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permiso requerido', 'Se necesita permiso para acceder a la galeria.');
+      return false;
+    }
+    return true;
+  };
+
+  const pickProductImage = async () => {
+    const hasPermission = await requestGalleryPermission();
+    if (!hasPermission) return;
+
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (result.canceled || !result.assets || result.assets.length === 0) return;
+
+      const imageUri = result.assets[0].uri;
+      setUploadingImage(true);
+
+      const formData = new FormData();
+      formData.append('file', {
+        uri: imageUri,
+        type: 'image/jpeg',
+        name: 'product_upload.jpg'
+      });
+      formData.append('upload_preset', 'powercar_chat');
+
+      const uploadResponse = await fetch('https://api.cloudinary.com/v1_1/dunbqlyaz/image/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const uploadJson = await uploadResponse.json();
+      if (!uploadJson.secure_url) {
+        throw new Error('upload-failed');
+      }
+
+      setProductForm(prev => ({ ...prev, image: uploadJson.secure_url }));
+      Alert.alert('Imagen lista', 'La imagen del producto fue cargada correctamente.');
+    } catch (error) {
+      Alert.alert('Error', 'No se pudo subir la imagen. Intenta de nuevo.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
   const getDatabaseErrorMessage = (error) => {
     const raw = `${error?.code || ''} ${error?.message || ''}`.toLowerCase();
+    if (raw.includes('forbidden-workshop')) {
+      return 'No puedes modificar registros de otro taller.';
+    }
     if (raw.includes('permission-denied')) {
       return 'No tienes permisos sobre la base de datos.';
     }
@@ -38,10 +97,32 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
   };
 
   useEffect(() => {
-    if (currentRole === 'admin') {
+    if (currentRole === 'admin' && currentWorkshop && isWorkshopAdmin) {
       loadDashboard();
+      return;
     }
-  }, [currentRole]);
+
+    setAppointments([]);
+    setProducts([]);
+    setOrders([]);
+  }, [currentRole, currentWorkshop, isWorkshopAdmin]);
+
+  const assertRecordBelongsToCurrentWorkshop = async (collection, id) => {
+    const snapshot = await get(ref(db, `${collection}/${id}`));
+
+    if (!snapshot.exists()) {
+      const notFoundError = new Error('Record not found');
+      notFoundError.code = 'record-not-found';
+      throw notFoundError;
+    }
+
+    const record = snapshot.val() || {};
+    if (record.workshopId !== currentWorkshop) {
+      const forbiddenError = new Error('forbidden-workshop');
+      forbiddenError.code = 'forbidden-workshop';
+      throw forbiddenError;
+    }
+  };
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -97,6 +178,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
 
   const changeAppointmentStatus = async (id, newStatus) => {
     try {
+      await assertRecordBelongsToCurrentWorkshop('appointments', id);
       await update(ref(db, `appointments/${id}`), { status: newStatus });
       loadAppointments();
     } catch (error) {
@@ -106,6 +188,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
 
   const deleteAppointment = async (id) => {
     try {
+      await assertRecordBelongsToCurrentWorkshop('appointments', id);
       await remove(ref(db, `appointments/${id}`));
       loadAppointments();
     } catch (error) {
@@ -115,6 +198,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
 
   const changeProductStatus = async (id, newStatus) => {
     try {
+      await assertRecordBelongsToCurrentWorkshop('products', id);
       await update(ref(db, `products/${id}`), { status: newStatus });
       loadProducts();
     } catch (error) {
@@ -124,6 +208,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
 
   const deleteProduct = async (id) => {
     try {
+      await assertRecordBelongsToCurrentWorkshop('products', id);
       await remove(ref(db, `products/${id}`));
       if (editingProductId === id) {
         setEditingProductId(null);
@@ -140,6 +225,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
     setProductForm({
       name: product.name || '',
       price: product.price || '',
+      stock: String(product.stock ?? ''),
       status: product.status || 'Disponible',
       description: product.description || '',
       image: product.image || ''
@@ -153,17 +239,35 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
   };
 
   const saveProduct = async () => {
+    if (!isWorkshopAdmin || !currentWorkshop) {
+      Alert.alert('Acceso denegado', 'Solo el admin del taller actual puede gestionar productos.');
+      return;
+    }
+
+    if (uploadingImage) {
+      Alert.alert('Espera', 'La imagen aun se esta subiendo. Intenta guardar cuando termine.');
+      return;
+    }
+
     const cleanName = productForm.name.trim();
     const cleanPrice = productForm.price.trim();
+    const cleanStock = productForm.stock.toString().trim();
+    const stockValue = Number.parseInt(cleanStock, 10);
 
-    if (!cleanName || !cleanPrice) {
-      Alert.alert('Validacion', 'Nombre y precio son obligatorios.');
+    if (!cleanName || !cleanPrice || !cleanStock) {
+      Alert.alert('Validacion', 'Nombre, precio y stock son obligatorios.');
+      return;
+    }
+
+    if (!Number.isInteger(stockValue) || stockValue < 0) {
+      Alert.alert('Validacion', 'El stock debe ser un numero entero mayor o igual a 0.');
       return;
     }
 
     const payload = {
       name: cleanName,
       price: cleanPrice,
+      stock: stockValue,
       status: productForm.status || 'Disponible',
       description: productForm.description.trim(),
       image: productForm.image.trim(),
@@ -172,6 +276,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
 
     try {
       if (editingProductId) {
+        await assertRecordBelongsToCurrentWorkshop('products', editingProductId);
         await update(ref(db, `products/${editingProductId}`), payload);
         Alert.alert('Producto actualizado', 'Los cambios fueron guardados.');
       } else {
@@ -188,6 +293,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
 
   const changeOrderStatus = async (id, newStatus) => {
     try {
+      await assertRecordBelongsToCurrentWorkshop('cartOrders', id);
       await update(ref(db, `cartOrders/${id}`), { status: newStatus });
       loadOrders();
     } catch (error) {
@@ -197,6 +303,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
 
   const deleteOrder = async (id) => {
     try {
+      await assertRecordBelongsToCurrentWorkshop('cartOrders', id);
       await remove(ref(db, `cartOrders/${id}`));
       loadOrders();
     } catch (error) {
@@ -213,12 +320,13 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
     return styles.badgeNeutral;
   };
 
-  if (currentRole !== 'admin') {
+  if (currentRole !== 'admin' || !isWorkshopAdmin) {
     return (
       <View style={styles.lockedContainer}>
         <Ionicons name="lock-closed" size={60} color="#d9534f" />
         <Text style={styles.lockedTitle}>Acceso restringido</Text>
-        <Text style={styles.lockedSubtitle}>Este apartado solo puede verlo un administrador.</Text>
+        <Text style={styles.lockedSubtitle}>Este apartado solo puede verlo el administrador del taller actual.</Text>
+        <Text style={styles.lockedSubtitle}>Rol en {currentWorkshop || 'taller actual'}: {getCurrentUserRole() || 'sin asignar'}</Text>
         <TouchableOpacity style={styles.logoutBtn} onPress={() => setRole(null)}>
           <Text style={styles.logoutText}>Ir a inicio de sesion</Text>
         </TouchableOpacity>
@@ -334,6 +442,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
       {!loading && activeSection === 'products' ? (
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>Gestion de productos del carrito</Text>
+          <Text style={styles.itemLine}>Taller actual: {currentWorkshop}</Text>
 
           <View style={styles.formCard}>
             <Text style={styles.formTitle}>{editingProductId ? 'Editar producto' : 'Nuevo producto'}</Text>
@@ -351,16 +460,34 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
             />
             <TextInput
               style={styles.input}
+              placeholder="Stock (ej: 10)"
+              keyboardType="numeric"
+              value={productForm.stock}
+              onChangeText={(value) => setProductForm(prev => ({ ...prev, stock: value }))}
+            />
+            <TextInput
+              style={styles.input}
               placeholder="Descripcion"
               value={productForm.description}
               onChangeText={(value) => setProductForm(prev => ({ ...prev, description: value }))}
             />
-            <TextInput
-              style={styles.input}
-              placeholder="URL de imagen"
-              value={productForm.image}
-              onChangeText={(value) => setProductForm(prev => ({ ...prev, image: value }))}
-            />
+            <TouchableOpacity style={styles.imagePickerBtn} onPress={pickProductImage} disabled={uploadingImage}>
+              <Ionicons name="images" size={16} color="#fff" />
+              <Text style={styles.imagePickerBtnText}>{uploadingImage ? 'Subiendo imagen...' : 'Elegir imagen de galeria'}</Text>
+            </TouchableOpacity>
+
+            {productForm.image ? (
+              <View style={styles.imagePreviewWrap}>
+                <Image source={{ uri: productForm.image }} style={styles.imagePreview} resizeMode="cover" />
+                <TouchableOpacity
+                  style={styles.removeImageBtn}
+                  onPress={() => setProductForm(prev => ({ ...prev, image: '' }))}
+                >
+                  <Ionicons name="trash" size={14} color="#fff" />
+                  <Text style={styles.removeImageText}>Quitar imagen</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
 
             <View style={styles.statusSelector}>
               {['Disponible', 'Nuevo', 'Agotado'].map((status) => (
@@ -394,6 +521,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
                 </View>
               </View>
               <Text style={styles.itemLine}>Precio: {product.price || 'N/A'}</Text>
+              <Text style={styles.itemLine}>Stock: {product.stock ?? 0}</Text>
               <Text style={styles.itemLine}>Descripcion: {product.description || 'Sin descripcion'}</Text>
 
               <View style={styles.actionsRow}>
@@ -709,6 +837,52 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     backgroundColor: '#fff',
     marginBottom: 8
+  },
+  imagePickerBtn: {
+    backgroundColor: '#0f4c5c',
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  imagePickerBtnText: {
+    color: '#fff',
+    fontWeight: '700',
+    marginLeft: 8,
+    fontSize: 13,
+  },
+  imagePreviewWrap: {
+    borderWidth: 1,
+    borderColor: '#d7e4e8',
+    borderRadius: 10,
+    padding: 8,
+    backgroundColor: '#fff',
+    marginBottom: 10,
+  },
+  imagePreview: {
+    width: '100%',
+    height: 170,
+    borderRadius: 8,
+    backgroundColor: '#e2eaec',
+  },
+  removeImageBtn: {
+    marginTop: 8,
+    alignSelf: 'flex-end',
+    backgroundColor: '#b4232c',
+    borderRadius: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  removeImageText: {
+    color: '#fff',
+    fontWeight: '700',
+    marginLeft: 6,
+    fontSize: 12,
   },
   statusSelector: {
     flexDirection: 'row',

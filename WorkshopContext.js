@@ -42,16 +42,16 @@ export const WorkshopProvider = ({ children }) => {
    * @param {Object} workshops - { "Taller Centro": "admin", "Taller Norte": "mechanic" }
    */
   const setUserWorkshopsList = (workshops) => {
-    setUserWorkshops(workshops);
+    setUserWorkshops(workshops || {});
   };
 
   /**
    * Cambiar al taller especificado y persistir
    * @param {string} workshopName - Nombre del taller a cambiar
    */
-  const switchWorkshop = async (workshopName) => {
+  const switchWorkshop = async (workshopName, workshopSource = userWorkshops) => {
     try {
-      if (!userWorkshops.hasOwnProperty(workshopName)) {
+      if (!workshopSource || !workshopSource.hasOwnProperty(workshopName)) {
         console.error(`Usuario no tiene acceso a taller: ${workshopName}`);
         return false;
       }
@@ -79,7 +79,8 @@ export const WorkshopProvider = ({ children }) => {
    * @returns {boolean}
    */
   const isUserAdminInCurrentWorkshop = () => {
-    return getCurrentUserRole() === 'admin';
+    const role = getCurrentUserRole();
+    return role === 'admin' || role === 'workshop_admin';
   };
 
   /**
@@ -104,7 +105,7 @@ export const WorkshopProvider = ({ children }) => {
   const clearWorkshopData = async () => {
     try {
       setCurrentWorkshop(null);
-      setUserWorkshops([]);
+      setUserWorkshops({});
       await AsyncStorage.removeItem('currentWorkshop');
     } catch (error) {
       console.error('Error limpiando datos de Workshop:', error);

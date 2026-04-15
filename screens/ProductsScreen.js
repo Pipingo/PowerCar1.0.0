@@ -17,57 +17,89 @@ import { WorkshopContext } from '../WorkshopContext';
 import { getProductsByWorkshop } from '../workshopFilters';
 import { LinearGradient } from 'expo-linear-gradient';
 
-const defaultProducts = [
-  { id: 1, title: 'Aceite Sintético Premium 5W-30', description: 'Protección total para tu motor, mejora el rendimiento y reduce desgaste.', price: '₡7.500 - ₡12.500', icon: require('../assets/products/aceite.png'), stock: 15, brand: 'MotorTech', type: 'Aceite', newArrival: true, entryDate: '2026-04-01' },
-  { id: 2, title: 'Filtro de Aire Alto Rendimiento', description: 'Filtro que mejora la eficiencia de combustible y protege el motor.', price: '₡5.000 - ₡10.000', icon: require('../assets/products/filtro.png'), stock: 25, brand: 'AirFlow', type: 'Filtro', newArrival: false, entryDate: '2026-03-15' },
-  { id: 3, title: 'Batería Automotriz 12V 60Ah', description: 'Batería confiable con excelente potencia de arranque y larga duración.', price: '₡40.000 - ₡75.000', icon: require('../assets/products/bateria.png'), stock: 10, brand: 'PowerCell', type: 'Batería', newArrival: true, entryDate: '2026-04-05' },
-  { id: 4, title: 'Pastillas de Freno High Performance', description: 'Pastillas de freno con gran seguridad y durabilidad.', price: '₡10.000 - ₡20.000', icon: require('../assets/products/pastillas.jpg'), stock: 30, brand: 'BrakeMaster', type: 'Pastillas de freno', newArrival: false, entryDate: '2026-03-20' },
-  { id: 5, title: 'Llantas Todo Terreno 17"', description: 'Llantas resistentes con gran tracción y durabilidad.', price: '₡35.000 - ₡70.000', icon: require('../assets/products/llantas.png'), stock: 12, brand: 'TireMax', type: 'Llantas', newArrival: false, entryDate: '2026-03-10' },
-  { id: 6, title: 'Correas de Distribución Durables', description: 'Correas de alta resistencia que aseguran el correcto funcionamiento del motor.', price: '₡12.000 - ₡25.000', icon: require('../assets/products/correas.jpg'), stock: 20, brand: 'DriveTech', type: 'Correas', newArrival: true, entryDate: '2026-04-03' }
-];
-
 export default function ProductsScreen({ navigation }) {
   const { currentWorkshop } = useContext(WorkshopContext);
   const { cart, addToCart } = useContext(CartContext);
-  const [products, setProducts] = useState(defaultProducts);
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const normalizeProduct = useCallback((item) => {
+    const parsedStock = Number.parseInt(item?.stock, 10);
+    return {
+      ...item,
+      title: item?.title || item?.name || 'Producto sin nombre',
+      stock: Number.isInteger(parsedStock) && parsedStock >= 0 ? parsedStock : 0,
+      brand: item?.brand || 'PowerCAR',
+      type: item?.type || 'General',
+      icon: item?.icon || require('../assets/products/aceite.png'),
+      image: item?.image || '',
+      entryDate: item?.entryDate || '-',
+      newArrival: Boolean(item?.newArrival),
+    };
+  }, []);
+
   const loadProducts = useCallback(async () => {
+    if (!currentWorkshop) {
+      setProducts([]);
+      setLoading(false);
+      return;
+    }
+
     try {
       const data = await getProductsByWorkshop(currentWorkshop);
-      setProducts(data?.length ? data : defaultProducts);
+      const normalized = data?.length ? data.map(normalizeProduct) : [];
+      setProducts(normalized);
     } catch {
-      setProducts(defaultProducts);
+      setProducts([]);
     } finally {
       setLoading(false);
     }
-  }, [currentWorkshop]);
+  }, [currentWorkshop, normalizeProduct]);
 
   useEffect(() => { loadProducts(); }, [loadProducts]);
 
   const handleAddToCart = useCallback((product) => {
+    if ((product.stock ?? 0) <= 0) {
+      Alert.alert('Sin stock', 'Este producto esta agotado en este taller.');
+      return;
+    }
+
+    const cartQuantity = cart
+      .filter(item => item.id === product.id && item.workshopId === currentWorkshop)
+      .reduce((sum, item) => sum + (item.quantity || 1), 0);
+
+    if (cartQuantity >= product.stock) {
+      Alert.alert('Stock insuficiente', `Solo hay ${product.stock} unidad(es) disponibles en este taller.`);
+      return;
+    }
+
     addToCart({ ...product, workshopId: currentWorkshop });
     Alert.alert('Producto agregado', product.title);
-  }, [addToCart, currentWorkshop]);
+  }, [addToCart, cart, currentWorkshop]);
 
   const renderItem = ({ item }) => {
-    const stockColor = item.stock > 10 ? '#22c55e' : '#f97316';
+    const stockColor = item.stock <= 0 ? '#ef4444' : item.stock > 10 ? '#22c55e' : '#f97316';
     return (
       <Pressable style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.97 : 1 }], marginBottom: 20 }]}>
         <LinearGradient colors={['#1e293b', '#0f172a']} style={styles.card}>
           <View style={styles.rowTop}>
             <View style={styles.iconBg}>
-              <Image source={item.icon} style={styles.icon} />
+              <Image
+                source={item.image && String(item.image).startsWith('http') ? { uri: item.image } : item.icon}
+                style={styles.icon}
+              />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.title}>{item.title}</Text>
               <Text style={styles.info}>Marca: {item.brand} | Tipo: {item.type}</Text>
               <Text style={styles.price}><Ionicons name="pricetag" size={14} color="#ff3b30" /> {item.price}</Text>
-              <Text style={[styles.info, { color: stockColor }]}>{item.stock < 5 ? '¡Agotándose! Stock: ' + item.stock : 'Stock: ' + item.stock}</Text>
+              <Text style={[styles.info, { color: stockColor }]}>
+                {item.stock <= 0 ? 'Agotado' : item.stock < 5 ? '¡Agotándose! Stock: ' + item.stock : 'Stock: ' + item.stock}
+              </Text>
               {item.newArrival && <Text style={styles.newBadge}>¡Nuevo!</Text>}
               <Text style={styles.entryDate}>Ingreso: {item.entryDate}</Text>
             </View>
-            <TouchableOpacity onPress={() => handleAddToCart(item)} activeOpacity={0.7} style={styles.addBtn}>
+            <TouchableOpacity onPress={() => handleAddToCart(item)} activeOpacity={0.7} style={styles.addBtn} disabled={item.stock <= 0}>
               <Ionicons name="add-circle" size={36} color="#ff3b30" />
             </TouchableOpacity>
           </View>
@@ -95,6 +127,12 @@ export default function ProductsScreen({ navigation }) {
       </View>
       {loading ? (
         <ActivityIndicator size="large" color="#ff3b30" style={{ marginTop: 40 }} />
+      ) : products.length === 0 ? (
+        <View style={styles.emptyBox}>
+          <Ionicons name="cube-outline" size={58} color="#64748b" />
+          <Text style={styles.emptyTitle}>Sin productos en este taller</Text>
+          <Text style={styles.emptySubtitle}>Un admin del taller debe crear productos desde el panel admin.</Text>
+        </View>
       ) : (
         <FlatList
           data={products}
@@ -124,5 +162,24 @@ const styles = StyleSheet.create({
   newBadge: { color: '#22c55e', fontWeight: 'bold', marginTop: 2, fontSize: 12 },
   entryDate: { color: '#94a3b8', fontSize: 11, marginTop: 1, fontStyle: 'italic' },
   description: { color: '#cbd5f5', marginTop: 10 },
-  addBtn: { marginLeft: 10 }
+  addBtn: { marginLeft: 10 },
+  emptyBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 80,
+  },
+  emptyTitle: {
+    color: '#e2e8f0',
+    fontSize: 18,
+    fontWeight: '700',
+    marginTop: 14,
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    color: '#94a3b8',
+    marginTop: 8,
+    textAlign: 'center',
+    lineHeight: 20,
+  }
 });

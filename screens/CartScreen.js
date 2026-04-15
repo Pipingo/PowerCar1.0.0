@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CartContext } from '../CartContext';
 import { WorkshopContext } from '../WorkshopContext';
 import { db } from '../firebaseConfig';
-import { ref, push } from 'firebase/database';
+import { ref, push, get, runTransaction } from 'firebase/database';
 
 export default function CartScreen({ navigation, currentUsername }) {
   const { cart, removeFromCart, updateQuantity, getTotalPrice, clearCart, clearCartByWorkshop } = useContext(CartContext);
@@ -51,6 +51,55 @@ export default function CartScreen({ navigation, currentUsername }) {
 
     try {
       setIsSavingOrder(true);
+
+      // Validar stock por producto en el taller actual antes de guardar pedido
+      for (const item of cart) {
+        const productRef = ref(db, `products/${item.id}`);
+        const snapshot = await get(productRef);
+
+        if (!snapshot.exists()) {
+          throw new Error(`stock-missing:${item.title}`);
+        }
+
+        const product = snapshot.val() || {};
+        if (product.workshopId !== currentWorkshop) {
+          throw new Error(`stock-forbidden:${item.title}`);
+        }
+
+        const availableStock = Number.parseInt(product.stock, 10);
+        const requestedQty = Number.parseInt(item.quantity || 1, 10);
+        const normalizedStock = Number.isInteger(availableStock) ? availableStock : 0;
+
+        if (requestedQty > normalizedStock) {
+          throw new Error(`stock-insufficient:${item.title}:${normalizedStock}`);
+        }
+      }
+
+      // Descontar stock de cada producto comprado
+      for (const item of cart) {
+        const productRef = ref(db, `products/${item.id}`);
+        const requestedQty = Number.parseInt(item.quantity || 1, 10);
+
+        const transactionResult = await runTransaction(productRef, (current) => {
+          if (!current) return;
+          if (current.workshopId !== currentWorkshop) return;
+
+          const currentStock = Number.parseInt(current.stock, 10);
+          const normalizedStock = Number.isInteger(currentStock) ? currentStock : 0;
+
+          if (requestedQty > normalizedStock) return;
+
+          return {
+            ...current,
+            stock: normalizedStock - requestedQty,
+          };
+        }, { applyLocally: false });
+
+        if (!transactionResult.committed) {
+          throw new Error(`stock-transaction:${item.title}`);
+        }
+      }
+
       const subtotal = parseFloat(getTotalPrice());
       const tax = parseFloat((subtotal * 0.13).toFixed(2));
       const total = parseFloat((subtotal + tax).toFixed(2));
@@ -75,6 +124,27 @@ export default function CartScreen({ navigation, currentUsername }) {
       clearCart();
       navigation.goBack();
     } catch (error) {
+      const rawMessage = String(error?.message || '');
+      if (rawMessage.startsWith('stock-insufficient:')) {
+        const [, productName, available] = rawMessage.split(':');
+        Alert.alert('Stock insuficiente', `${productName} solo tiene ${available} unidad(es) disponibles en este taller.`);
+        return;
+      }
+      if (rawMessage.startsWith('stock-forbidden:')) {
+        const [, productName] = rawMessage.split(':');
+        Alert.alert('Error de taller', `${productName} no pertenece al taller actual.`);
+        return;
+      }
+      if (rawMessage.startsWith('stock-missing:')) {
+        const [, productName] = rawMessage.split(':');
+        Alert.alert('Producto no disponible', `${productName} ya no existe en inventario.`);
+        return;
+      }
+      if (rawMessage.startsWith('stock-transaction:')) {
+        const [, productName] = rawMessage.split(':');
+        Alert.alert('Stock actualizado', `No se pudo confirmar stock para ${productName}. Intenta nuevamente.`);
+        return;
+      }
       Alert.alert('Error', getDatabaseErrorMessage(error));
     } finally {
       setIsSavingOrder(false);

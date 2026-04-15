@@ -236,7 +236,12 @@ export default function App() {
  * Puede usar useContext(WorkshopContext)
  */
 function AppContent() {
-  const { setUserWorkshopsList, switchWorkshop } = useContext(WorkshopContext);
+  const {
+    setUserWorkshopsList,
+    switchWorkshop,
+    currentWorkshop,
+    clearWorkshopData,
+  } = useContext(WorkshopContext);
   
   const [role, setRole] = useState(null);
   const [currentUsername, setCurrentUsername] = useState('');
@@ -244,7 +249,6 @@ function AppContent() {
   
   // 🆕 Multi-Tenant States
   const [workshops, setWorkshops] = useState({}); // { "Taller Centro": "admin", ... }
-  const [currentWorkshop, setCurrentWorkshop] = useState(null);
   const [showWorkshopSelection, setShowWorkshopSelection] = useState(false);
   
   const [users, setUsers] = useState([
@@ -253,65 +257,95 @@ function AppContent() {
     { username: 'usuario', password: 'usuario', role: 'user' }
   ]);
 
-  /**
-   * 🆕 Actualizar WorkshopContext cuando los talleres cambien
-   */
-  useEffect(() => {
-    if (workshops && Object.keys(workshops).length > 0) {
-      setUserWorkshopsList(workshops);
-    }
-  }, [workshops]);
+  const normalizeWorkshopRole = (rawRole) => {
+    if (rawRole === 'workshop_admin') return 'admin';
+    if (ALLOWED_ROLES.includes(rawRole)) return rawRole;
+    return 'user';
+  };
 
   /**
-   * 🆕 Cambiar taller en WorkshopContext cuando se seleccione
+   * Sincronizar rol activo con el taller seleccionado en contexto.
    */
   useEffect(() => {
-    if (currentWorkshop) {
-      switchWorkshop(currentWorkshop);
+    if (!currentWorkshop || !workshops[currentWorkshop]) return;
+
+    const nextRole = normalizeWorkshopRole(workshops[currentWorkshop]);
+    if (nextRole !== role) {
+      setRole(nextRole);
     }
-  }, [currentWorkshop]);
+  }, [currentWorkshop, workshops]);
 
   /**
    * 🆕 Manejador para cuando se obtienen workshops en LoginScreen
    * Si el usuario tiene múltiples talleres, mostrar selector
    * Si tiene 1 taller, continuar directamente
    */
-  const handleWorkshopsReceived = (userRole, userWorkshops, username) => {
-    setWorkshops(userWorkshops);
-    const workshopNames = Object.keys(userWorkshops);
+  const handleWorkshopsReceived = async (userRole, userWorkshops, username) => {
+    const normalizedWorkshops = userWorkshops && Object.keys(userWorkshops).length > 0
+      ? userWorkshops
+      : { 'Taller Principal': normalizeWorkshopRole(userRole) };
+
+    setWorkshops(normalizedWorkshops);
+    setUserWorkshopsList(normalizedWorkshops);
+    const workshopNames = Object.keys(normalizedWorkshops);
     
     if (workshopNames.length > 1) {
       // Múltiples talleres: mostrar selector
       setShowWorkshopSelection(true);
-      setRole(userRole);
+      setRole(normalizeWorkshopRole(userRole));
     } else if (workshopNames.length === 1) {
       // Un solo taller: acceso directo
-      setCurrentWorkshop(workshopNames[0]);
-      setRole(userRole);
+      const singleWorkshop = workshopNames[0];
+      const switched = await switchWorkshop(singleWorkshop, normalizedWorkshops);
+      if (!switched) {
+        setShowWorkshopSelection(true);
+        setRole(normalizeWorkshopRole(userRole));
+        return;
+      }
+      setShowWorkshopSelection(false);
+      setRole(normalizeWorkshopRole(normalizedWorkshops[singleWorkshop]));
     } else {
       // Sin talleres: usar Taller Principal por defecto
-      setCurrentWorkshop('Taller Principal');
-      setRole(userRole);
+      const switched = await switchWorkshop('Taller Principal', normalizedWorkshops);
+      if (!switched) {
+        setShowWorkshopSelection(true);
+        setRole(normalizeWorkshopRole(userRole));
+        return;
+      }
+      setShowWorkshopSelection(false);
+      setRole(normalizeWorkshopRole(userRole));
     }
   };
 
   /**
    * 🆕 Manejador para seleccionar un taller
    */
-  const handleSelectWorkshop = async (workshopName) => {
-    setCurrentWorkshop(workshopName);
+  const handleSelectWorkshop = async (workshopName, workshopRole) => {
+    const success = await switchWorkshop(workshopName);
+    if (!success) return;
+
+    setRole(normalizeWorkshopRole(workshopRole));
     setShowWorkshopSelection(false);
   };
 
   /**
    * 🆕 Manejador para cerrar sesión
    */
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await clearWorkshopData();
     setRole(null);
     setCurrentUsername('');
     setWorkshops({});
-    setCurrentWorkshop(null);
     setShowWorkshopSelection(false);
+  };
+
+  const handleRoleChange = (nextRole) => {
+    if (nextRole === null) {
+      handleLogout();
+      return;
+    }
+
+    setRole(nextRole);
   };
 
   return (
@@ -322,7 +356,7 @@ function AppContent() {
                 {props => (
                   <LoginScreen
                     {...props}
-                    setRole={setRole}
+                    setRole={handleRoleChange}
                     goToRegister={() => setShowRegister(true)}
                     users={users}
                     goBack={null}
@@ -352,7 +386,7 @@ function AppContent() {
               />
             )}
           </Stack.Screen>
-        ) : showWorkshopSelection && !currentWorkshop ? (
+        ) : showWorkshopSelection ? (
           // 🆕 Pantalla de selección de taller
           <Stack.Screen name="WorkshopSelection">
             {props => (
@@ -371,12 +405,12 @@ function AppContent() {
             <Stack.Screen name="Main">
               {props => {
                 // Pantalla principal según rol
-                if (role === 'admin') return <AdminScreen {...props} setRole={setRole} currentRole={role} goToOnline={() => props.navigation.navigate('OnlineUsers')} />;
+                if (role === 'admin') return <AdminScreen {...props} setRole={handleRoleChange} currentRole={role} goToOnline={() => props.navigation.navigate('OnlineUsers')} />;
                 if (role === 'mechanic') {
                   return (
                     <MechanicScreen
                       {...props}
-                      setRole={setRole}
+                      setRole={handleRoleChange}
                       goToGroups={() => props.navigation.navigate('Groups')}
                       goToAppointments={() => props.navigation.navigate('MechanicAppointments')}
                     />
@@ -444,7 +478,15 @@ function AppContent() {
               {props => <CartScreen {...props} currentUsername={currentUsername} />}
             </Stack.Screen>
           </>
-        ) : null}
+        ) : (
+          <Stack.Screen name="BootFallback">
+            {() => (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0b1220' }}>
+                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Cargando sesión...</Text>
+              </View>
+            )}
+          </Stack.Screen>
+        )}
       </Stack.Navigator>
         </NavigationContainer>
   );

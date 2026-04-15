@@ -35,10 +35,10 @@ const stats = [
 ];
 
 const quickActions = [
-  { icon: 'add-circle', label: 'Nueva Orden', screen: 'Orders' },
+  { icon: 'add-circle', label: 'Nueva Orden', screen: 'Cart' },
   { icon: 'calendar', label: 'Agendar Cita', screen: 'Appointment' },
-  { icon: 'people', label: 'Clientes', screen: 'Clients' },
-  { icon: 'cube', label: 'Inventario', screen: 'Inventory' }
+  { icon: 'people', label: 'Clientes', screen: 'Contact' },
+  { icon: 'cube', label: 'Inventario', screen: 'Products' }
 ];
 
 const features = [
