@@ -11,55 +11,55 @@ export default function ServiceScreen({ navigation }) {
       title: 'Mantenimiento General',
       icon: 'construct',
       items: ['Cambio de aceite y filtros', 'Revisión de motor y fluidos', 'Chequeo preventivo completo'],
-      price: 'Desde $50'
+      price: 'Desde ₡25.000'
     },
     {
       title: 'Frenos y Suspensión',
       icon: 'car-sport',
       items: ['Inspección y cambio de pastillas/discos', 'Alineación y balanceo', 'Reparación de amortiguadores'],
-      price: 'Desde $35'
+      price: 'Desde ₡18.000'
     },
     {
       title: 'Sistema Eléctrico',
       icon: 'flash',
       items: ['Diagnóstico de batería y alternador', 'Reparación de cableado y luces', 'Instalación de accesorios eléctricos'],
-      price: 'Desde $30'
+      price: 'Desde ₡15.000'
     },
     {
       title: 'Diagnóstico Computarizado',
       icon: 'hardware-chip',
       items: ['Escaneo de errores y sensores', 'Consultas de ECU', 'Informe detallado al cliente'],
-      price: 'Desde $25'
+      price: 'Desde ₡12.000'
     },
     {
       title: 'Transmisión',
       icon: 'cog',
       items: ['Mantenimiento de caja', 'Cambio de aceite de transmisión', 'Reparación de embrague'],
-      price: 'Desde $60'
+      price: 'Desde ₡30.000'
     },
     {
       title: 'Climatización',
       icon: 'snow',
       items: ['Recarga de A/C', 'Reparación de compresores', 'Limpieza de ductos'],
-      price: 'Desde $50'
+      price: 'Desde ₡25.000'
     },
     {
       title: 'Alineación y Balanceo',
       icon: 'car',
       items: ['Alineación de ruedas (4 puntos)', 'Balanceo dinámico y estático', 'Inspección de suspensión'],
-      price: 'Desde $45'
+      price: 'Desde ₡22.000'
     },
     {
       title: 'Cambio de Fluidos',
       icon: 'water',
       items: ['Cambio de aceite motor', 'Cambio de líquido de frenos', 'Cambio de refrigerante'],
-      price: 'Desde $40'
+      price: 'Desde ₡20.000'
     },
     {
       title: 'Reparación de Motor',
       icon: 'build',
       items: ['Reparación de fugas', 'Revisión de válvulas', 'Cambio de correas'],
-      price: 'Desde $80'
+      price: 'Desde ₡40.000'
     }
   ];
 

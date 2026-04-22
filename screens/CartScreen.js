@@ -120,7 +120,7 @@ export default function CartScreen({ navigation, currentUsername }) {
         createdAt: new Date().toISOString()
       });
 
-      Alert.alert('Pedido Confirmado', `Total: $${total.toFixed(2)}\nTu pedido será procesado pronto.`);
+      Alert.alert('Pedido Confirmado', `Total: ₡${total.toFixed(2)}\nTu pedido será procesado pronto.`);
       clearCart();
       navigation.goBack();
     } catch (error) {
@@ -216,15 +216,15 @@ export default function CartScreen({ navigation, currentUsername }) {
             <View style={styles.summary}>
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Subtotal:</Text>
-                <Text style={styles.summaryValue}>${getTotalPrice()}</Text>
+                <Text style={styles.summaryValue}>₡${getTotalPrice()}</Text>
               </View>
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Impuesto (13%):</Text>
-                <Text style={styles.summaryValue}>${(parseFloat(getTotalPrice()) * 0.13).toFixed(2)}</Text>
+                <Text style={styles.summaryValue}>₡${(parseFloat(getTotalPrice()) * 0.13).toFixed(2)}</Text>
               </View>
               <View style={[styles.summaryRow, styles.totalRow]}>
                 <Text style={styles.totalLabel}>Total:</Text>
-                <Text style={styles.totalValue}>${(parseFloat(getTotalPrice()) * 1.13).toFixed(2)}</Text>
+                <Text style={styles.totalValue}>₡${(parseFloat(getTotalPrice()) * 1.13).toFixed(2)}</Text>
               </View>
             </View>
 

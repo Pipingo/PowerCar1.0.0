@@ -454,7 +454,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
             />
             <TextInput
               style={styles.input}
-              placeholder="Precio (ej: $25 o $25 - $40)"
+              placeholder="Precio (ej: ₡25000)"
               value={productForm.price}
               onChangeText={(value) => setProductForm(prev => ({ ...prev, price: value }))}
             />
@@ -558,9 +558,9 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
               </View>
 
               <Text style={styles.itemLine}>Fecha: {String(order.createdAt || 'N/A').replace('T', ' ').slice(0, 16)}</Text>
-              <Text style={styles.itemLine}>Subtotal: ${Number(order.subtotal || 0).toFixed(2)}</Text>
-              <Text style={styles.itemLine}>Impuesto: ${Number(order.tax || 0).toFixed(2)}</Text>
-              <Text style={styles.itemLine}>Total: ${Number(order.total || 0).toFixed(2)}</Text>
+              <Text style={styles.itemLine}>Subtotal: ₡{Number(order.subtotal || 0).toFixed(2)}</Text>
+              <Text style={styles.itemLine}>Impuesto: ₡{Number(order.tax || 0).toFixed(2)}</Text>
+              <Text style={styles.itemLine}>Total: ₡{Number(order.total || 0).toFixed(2)}</Text>
 
               <Text style={styles.itemsTitle}>Productos del pedido:</Text>
               {(order.items || []).map((item, index) => (

@@ -31,7 +31,7 @@ const stats = [
   { icon: 'car-sport', number: '12', label: 'Vehículos hoy' },
   { icon: 'calendar', number: '5', label: 'Citas' },
   { icon: 'build', number: '3', label: 'En proceso' },
-  { icon: 'cash', number: '$420', label: 'Ingresos' }
+  { icon: 'cash', number: '₡420', label: 'Ingresos' }
 ];
 
 const quickActions = [
