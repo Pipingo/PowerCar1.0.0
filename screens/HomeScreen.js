@@ -1,11 +1,13 @@
 import React, { useContext, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, SafeAreaView, Animated } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, SafeAreaView, Animated, ImageBackground } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { WorkshopContext } from '../WorkshopContext';
 
 export default function HomeScreen({ navigation }) {
 
-const { currentWorkshop } = useContext(WorkshopContext);
+const { currentWorkshop, currentWorkshopInfo } = useContext(WorkshopContext);
+const workshopBackgroundImage = currentWorkshopInfo?.backgroundImage || '';
+const hasWorkshopBackground = Boolean(workshopBackgroundImage);
 
 // 🔥 ANIMACIÓN SEGURA
 const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -67,11 +69,9 @@ const recentActivity = [
   { icon: 'calendar', text: 'Cita agendada', time: 'Hace 1h' }
 ];
 
-return (
-
-<SafeAreaView style={{flex:1}}>
-
-<View style={styles.header}>
+const content = (
+<>
+<View style={[styles.header, hasWorkshopBackground && styles.headerOnImage]}>
   <View>
     <Text style={styles.greeting}>Bienvenido 👋</Text>
     <Text style={styles.workshop}>{currentWorkshop || 'Taller'}</Text>
@@ -83,7 +83,7 @@ return (
   </TouchableOpacity>
 </View>
 
-<ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+<ScrollView style={[styles.container, hasWorkshopBackground && styles.containerTransparent]} showsVerticalScrollIndicator={false}>
 
 <Animated.View style={{
   opacity: fadeAnim,
@@ -204,13 +204,36 @@ style={styles.banner}
 </Animated.View>
 
 </ScrollView>
+</>
+);
+
+return (
+
+<SafeAreaView style={{flex:1, backgroundColor:'#0f172a'}}>
+
+{hasWorkshopBackground ? (
+<ImageBackground source={{ uri: workshopBackgroundImage }} style={styles.backgroundImage} resizeMode="cover">
+<View style={styles.backgroundOverlay}>{content}</View>
+</ImageBackground>
+) : content}
 </SafeAreaView>
 );
 }
 
 const styles = StyleSheet.create({
 
+backgroundImage: {
+  flex: 1,
+},
+
+backgroundOverlay: {
+  flex: 1,
+  backgroundColor: 'rgba(5, 10, 20, 0.72)',
+},
+
 container:{ flex:1, backgroundColor:'#0f172a' },
+
+containerTransparent:{ backgroundColor:'transparent' },
 
 header:{
 flexDirection:'row',
@@ -219,6 +242,8 @@ alignItems:'center',
 padding:20,
 backgroundColor:'#1e293b'
 },
+
+headerOnImage:{ backgroundColor:'rgba(15, 23, 42, 0.75)' },
 
 greeting:{ color:'#94a3b8' },
 workshop:{ color:'#fff', fontWeight:'bold', fontSize:18 },

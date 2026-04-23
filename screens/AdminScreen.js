@@ -18,7 +18,12 @@ const initialProductForm = {
 
 export default function AdminScreen({ setRole, currentRole, goToOnline }) {
   const insets = useSafeAreaInsets();
-  const { currentWorkshop, isUserAdminInCurrentWorkshop, getCurrentUserRole } = useContext(WorkshopContext);
+  const {
+    currentWorkshop,
+    isUserAdminInCurrentWorkshop,
+    getCurrentUserRole,
+    refreshCurrentWorkshopInfo
+  } = useContext(WorkshopContext);
   const isWorkshopAdmin = isUserAdminInCurrentWorkshop();
   const [appointments, setAppointments] = useState([]);
   const [products, setProducts] = useState([]);
@@ -28,6 +33,8 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
   const [editingProductId, setEditingProductId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [workshopBackgroundImage, setWorkshopBackgroundImage] = useState('');
+  const [uploadingWorkshopBackground, setUploadingWorkshopBackground] = useState(false);
   const [dashboardWarning, setDashboardWarning] = useState('');
 
   const requestGalleryPermission = async () => {
@@ -82,6 +89,109 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
     }
   };
 
+  const loadWorkshopBackground = async () => {
+    try {
+      if (!currentWorkshop) {
+        setWorkshopBackgroundImage('');
+        return;
+      }
+
+      const workshopSnapshot = await get(ref(db, `workshops/${currentWorkshop}`));
+      if (!workshopSnapshot.exists()) {
+        setWorkshopBackgroundImage('');
+        return;
+      }
+
+      const workshopData = workshopSnapshot.val() || {};
+      setWorkshopBackgroundImage(workshopData.backgroundImage || '');
+    } catch (error) {
+      console.error('Error cargando fondo del taller:', error);
+      setWorkshopBackgroundImage('');
+    }
+  };
+
+  const pickWorkshopBackgroundImage = async () => {
+    const hasPermission = await requestGalleryPermission();
+    if (!hasPermission) return;
+
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (result.canceled || !result.assets || result.assets.length === 0) return;
+
+      const imageUri = result.assets[0].uri;
+      setUploadingWorkshopBackground(true);
+
+      const formData = new FormData();
+      formData.append('file', {
+        uri: imageUri,
+        type: 'image/jpeg',
+        name: 'workshop_background.jpg'
+      });
+      formData.append('upload_preset', 'powercar_chat');
+
+      const uploadResponse = await fetch('https://api.cloudinary.com/v1_1/dunbqlyaz/image/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const uploadJson = await uploadResponse.json();
+      if (!uploadJson.secure_url) {
+        throw new Error('upload-failed');
+      }
+
+      setWorkshopBackgroundImage(uploadJson.secure_url);
+      Alert.alert('Fondo listo', 'La imagen de fondo del taller se cargo correctamente.');
+    } catch (error) {
+      Alert.alert('Error', 'No se pudo subir el fondo. Intenta de nuevo.');
+    } finally {
+      setUploadingWorkshopBackground(false);
+    }
+  };
+
+  const saveWorkshopBackground = async () => {
+    if (!currentWorkshop) {
+      Alert.alert('Sin taller', 'Selecciona un taller para guardar su fondo.');
+      return;
+    }
+
+    if (uploadingWorkshopBackground) {
+      Alert.alert('Espera', 'El fondo aun se esta subiendo.');
+      return;
+    }
+
+    try {
+      await update(ref(db, `workshops/${currentWorkshop}`), {
+        backgroundImage: workshopBackgroundImage.trim(),
+      });
+
+      await refreshCurrentWorkshopInfo(currentWorkshop);
+      Alert.alert('Fondo guardado', 'El taller ahora tiene su propio fondo.');
+    } catch (error) {
+      Alert.alert('Error', getDatabaseErrorMessage(error));
+    }
+  };
+
+  const clearWorkshopBackground = async () => {
+    if (!currentWorkshop) return;
+
+    try {
+      await update(ref(db, `workshops/${currentWorkshop}`), {
+        backgroundImage: '',
+      });
+
+      setWorkshopBackgroundImage('');
+      await refreshCurrentWorkshopInfo(currentWorkshop);
+      Alert.alert('Fondo eliminado', 'El taller vuelve a usar el fondo por defecto.');
+    } catch (error) {
+      Alert.alert('Error', getDatabaseErrorMessage(error));
+    }
+  };
+
   const getDatabaseErrorMessage = (error) => {
     const raw = `${error?.code || ''} ${error?.message || ''}`.toLowerCase();
     if (raw.includes('forbidden-workshop')) {
@@ -99,12 +209,14 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
   useEffect(() => {
     if (currentRole === 'admin' && currentWorkshop && isWorkshopAdmin) {
       loadDashboard();
+      loadWorkshopBackground();
       return;
     }
 
     setAppointments([]);
     setProducts([]);
     setOrders([]);
+    setWorkshopBackgroundImage('');
   }, [currentRole, currentWorkshop, isWorkshopAdmin]);
 
   const assertRecordBelongsToCurrentWorkshop = async (collection, id) => {
@@ -372,6 +484,38 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
           <Text style={styles.statNumber}>{orders.length}</Text>
           <Text style={styles.statLabel}>Pedidos carrito</Text>
         </View>
+      </View>
+
+      <View style={styles.backgroundConfigCard}>
+        <Text style={styles.formTitle}>Fondo del taller actual</Text>
+        <Text style={styles.itemLine}>Taller: {currentWorkshop}</Text>
+
+        <TouchableOpacity
+          style={styles.imagePickerBtn}
+          onPress={pickWorkshopBackgroundImage}
+          disabled={uploadingWorkshopBackground}
+        >
+          <Ionicons name="image" size={16} color="#fff" />
+          <Text style={styles.imagePickerBtnText}>
+            {uploadingWorkshopBackground ? 'Subiendo fondo...' : 'Elegir fondo de galeria'}
+          </Text>
+        </TouchableOpacity>
+
+        {workshopBackgroundImage ? (
+          <View style={styles.imagePreviewWrap}>
+            <Image source={{ uri: workshopBackgroundImage }} style={styles.imagePreview} resizeMode="cover" />
+            <View style={styles.actionsRow}>
+              <TouchableOpacity style={styles.primaryAction} onPress={saveWorkshopBackground}>
+                <Text style={styles.primaryActionText}>Guardar fondo</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.dangerAction} onPress={clearWorkshopBackground}>
+                <Text style={styles.dangerActionText}>Quitar fondo</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          <Text style={styles.emptyText}>Este taller aun no tiene un fondo personalizado.</Text>
+        )}
       </View>
 
       <View style={styles.sectionTabs}>
@@ -716,6 +860,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e2eaec',
     padding: 14
+  },
+  backgroundConfigCard: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#e2eaec',
+    padding: 14,
+    marginBottom: 12,
   },
   sectionTitle: {
     fontSize: 20,

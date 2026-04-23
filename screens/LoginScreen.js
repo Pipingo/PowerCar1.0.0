@@ -19,6 +19,17 @@ const normalizeRole = (rawRole) => {
   return ALLOWED_ROLES.includes(rawRole) ? rawRole : 'user';
 };
 
+const inferHighestWorkshopRole = (primaryRole, workshops) => {
+  const normalizedPrimaryRole = normalizeRole(primaryRole);
+  const workshopRoles = workshops ? Object.values(workshops).map(normalizeRole) : [];
+
+  if (workshopRoles.includes('admin')) return 'admin';
+  if (normalizedPrimaryRole === 'admin') return 'admin';
+  if (workshopRoles.includes('mechanic')) return 'mechanic';
+  if (normalizedPrimaryRole === 'mechanic') return 'mechanic';
+  return 'user';
+};
+
 export default function LoginScreen({ setRole, goToRegister, users, goBack, setCurrentUsername, onWorkshopsReceived }) {
 
   const [username, setUsername] = useState('');
@@ -44,14 +55,14 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
 
       if (snapshot.exists()) {
         const user = snapshot.val();
-        const role = normalizeRole(user.role);
+        const workshops = await getUserWorkshops(cleanUsername).catch(() => ({}));
+        const role = inferHighestWorkshopRole(user.role, workshops);
 
         if (user.password === password) {
           setCurrentUsername(cleanUsername);
           setError('');
 
           try {
-            const workshops = await getUserWorkshops(cleanUsername);
             onWorkshopsReceived(role, workshops || { 'Taller Principal': role }, cleanUsername);
           } catch {
             onWorkshopsReceived(role, { 'Taller Principal': role }, cleanUsername);

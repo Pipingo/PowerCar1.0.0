@@ -1,5 +1,7 @@
 import React, { createContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ref, get } from 'firebase/database';
+import { db } from './firebaseConfig';
 
 export const WorkshopContext = createContext();
 
@@ -15,6 +17,7 @@ export const WorkshopProvider = ({ children }) => {
   // Estado principal
   const [currentWorkshop, setCurrentWorkshop] = useState(null);
   const [userWorkshops, setUserWorkshops] = useState({}); // { workshopName: role, ... }
+  const [currentWorkshopInfo, setCurrentWorkshopInfo] = useState(null);
   const [isLoadingWorkshop, setIsLoadingWorkshop] = useState(true);
 
   /**
@@ -66,6 +69,33 @@ export const WorkshopProvider = ({ children }) => {
   };
 
   /**
+   * Cargar metadata del taller actual (ej: fondo personalizado)
+   */
+  const refreshCurrentWorkshopInfo = async (workshopName = currentWorkshop) => {
+    try {
+      if (!workshopName) {
+        setCurrentWorkshopInfo(null);
+        return;
+      }
+
+      const snapshot = await get(ref(db, `workshops/${workshopName}`));
+      const workshopData = snapshot.exists() ? snapshot.val() : {};
+
+      setCurrentWorkshopInfo({
+        name: workshopName,
+        ...workshopData,
+      });
+    } catch (error) {
+      console.error('Error cargando metadata del taller:', error);
+      setCurrentWorkshopInfo({ name: workshopName || '' });
+    }
+  };
+
+  useEffect(() => {
+    refreshCurrentWorkshopInfo();
+  }, [currentWorkshop]);
+
+  /**
    * Obtener rol del usuario en el taller actual
    * @returns {string} - El rol del usuario (admin, mechanic, user, etc.)
    */
@@ -106,6 +136,7 @@ export const WorkshopProvider = ({ children }) => {
     try {
       setCurrentWorkshop(null);
       setUserWorkshops({});
+      setCurrentWorkshopInfo(null);
       await AsyncStorage.removeItem('currentWorkshop');
     } catch (error) {
       console.error('Error limpiando datos de Workshop:', error);
@@ -126,6 +157,7 @@ export const WorkshopProvider = ({ children }) => {
     // Estado
     currentWorkshop,
     userWorkshops,
+    currentWorkshopInfo,
     isLoadingWorkshop,
 
     // Métodos
@@ -137,6 +169,7 @@ export const WorkshopProvider = ({ children }) => {
     hasMultipleWorkshops,
     validateWorkshopAccess,
     clearWorkshopData,
+    refreshCurrentWorkshopInfo,
   };
 
   return (
