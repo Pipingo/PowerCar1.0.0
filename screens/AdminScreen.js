@@ -280,7 +280,7 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
   };
 
   const loadOrders = async () => {
-    const snapshot = await get(ref(db, 'cartOrders'));
+    const snapshot = await get(ref(db, 'orders'));
     const data = snapshot.val() || {};
     const loadedOrders = Object.entries(data).map(([id, value]) => ({ id, ...value }));
     const filtered = loadedOrders.filter(order => order.workshopId === currentWorkshop);
@@ -405,8 +405,8 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
 
   const changeOrderStatus = async (id, newStatus) => {
     try {
-      await assertRecordBelongsToCurrentWorkshop('cartOrders', id);
-      await update(ref(db, `cartOrders/${id}`), { status: newStatus });
+      await assertRecordBelongsToCurrentWorkshop('orders', id);
+      await update(ref(db, `orders/${id}`), { status: newStatus });
       loadOrders();
     } catch (error) {
       Alert.alert('Error', getDatabaseErrorMessage(error));
@@ -415,8 +415,8 @@ export default function AdminScreen({ setRole, currentRole, goToOnline }) {
 
   const deleteOrder = async (id) => {
     try {
-      await assertRecordBelongsToCurrentWorkshop('cartOrders', id);
-      await remove(ref(db, `cartOrders/${id}`));
+      await assertRecordBelongsToCurrentWorkshop('orders', id);
+      await remove(ref(db, `orders/${id}`));
       loadOrders();
     } catch (error) {
       Alert.alert('Error', getDatabaseErrorMessage(error));

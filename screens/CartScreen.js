@@ -104,7 +104,7 @@ export default function CartScreen({ navigation, currentUsername }) {
       const tax = parseFloat((subtotal * 0.13).toFixed(2));
       const total = parseFloat((subtotal + tax).toFixed(2));
 
-      await push(ref(db, 'cartOrders'), {
+      await push(ref(db, 'orders'), {
         username: currentUsername || 'anonimo',
         workshopId: currentWorkshop,
         items: cart.map(item => ({
