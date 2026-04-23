@@ -10,6 +10,12 @@ export default function CartScreen({ navigation, currentUsername }) {
   const { cart, removeFromCart, updateQuantity, getTotalPrice, clearCart, clearCartByWorkshop } = useContext(CartContext);
   const { currentWorkshop } = useContext(WorkshopContext);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
+  const formatCurrency = (value) => {
+  return new Intl.NumberFormat('es-CR', {
+    style: 'currency',
+    currency: 'CRC',
+  }).format(value);
+};
 
   // 🆕 Multi-Tenant: Validar que carrito solo tiene items del taller actual
   useEffect(() => {
@@ -206,7 +212,9 @@ export default function CartScreen({ navigation, currentUsername }) {
                   <Ionicons name={item.icon} size={32} color="#ff4500" />
                   <View style={{ flex: 1, marginLeft: 15 }}>
                     <Text style={styles.itemTitle}>{item.title}</Text>
-                    <Text style={styles.itemPrice}>{item.price}</Text>
+                    <Text style={styles.itemPrice}>
+  {formatCurrency(parseFloat(item.price))}
+</Text>
                   </View>
                 </View>
 
@@ -236,19 +244,27 @@ export default function CartScreen({ navigation, currentUsername }) {
             ))}
 
             <View style={styles.summary}>
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Subtotal:</Text>
-                <Text style={styles.summaryValue}>₡${getTotalPrice()}</Text>
-              </View>
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Impuesto (13%):</Text>
-                <Text style={styles.summaryValue}>₡${(parseFloat(getTotalPrice()) * 0.13).toFixed(2)}</Text>
-              </View>
-              <View style={[styles.summaryRow, styles.totalRow]}>
-                <Text style={styles.totalLabel}>Total:</Text>
-                <Text style={styles.totalValue}>₡${(parseFloat(getTotalPrice()) * 1.13).toFixed(2)}</Text>
-              </View>
-            </View>
+  <View style={styles.summaryRow}>
+    <Text style={styles.summaryLabel}>Subtotal:</Text>
+    <Text style={styles.summaryValue}>
+      {formatCurrency(parseFloat(getTotalPrice()))}
+    </Text>
+  </View>
+
+  <View style={styles.summaryRow}>
+    <Text style={styles.summaryLabel}>Impuesto (13%):</Text>
+    <Text style={styles.summaryValue}>
+      {formatCurrency(parseFloat(getTotalPrice()) * 0.13)}
+    </Text>
+  </View>
+
+  <View style={[styles.summaryRow, styles.totalRow]}>
+    <Text style={styles.totalLabel}>Total:</Text>
+    <Text style={styles.totalValue}>
+      {formatCurrency(parseFloat(getTotalPrice()) * 1.13)}
+    </Text>
+  </View>
+</View>
 
             <TouchableOpacity style={[styles.checkoutBtn, isSavingOrder && styles.disabledBtn]} onPress={handleCheckout} disabled={isSavingOrder}>
               <Ionicons name="checkmark-circle" size={24} color="#fff" />
@@ -273,7 +289,7 @@ export default function CartScreen({ navigation, currentUsername }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#07122A',
     padding: 20
   },
 
@@ -286,13 +302,14 @@ const styles = StyleSheet.create({
 
   headerText: {
     fontSize: 24,
-    fontWeight: 'bold'
+    fontWeight: 'bold',
+    color: '#FFFFFF'
   },
 
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#007bff',
+    color: '#FFFFFF',
     textAlign: 'center',
     marginBottom: 30
   },
@@ -306,24 +323,24 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#FFFFFF',
     marginTop: 20
   },
 
   emptySubtext: {
     fontSize: 14,
-    color: '#999',
+    color: '#9CA3AF',
     marginTop: 8,
     marginBottom: 30
   },
 
   cartItem: {
-    backgroundColor: '#f9f9f9',
-    borderRadius: 10,
+    backgroundColor: '#111C36',
+    borderRadius: 20,
     padding: 15,
     marginBottom: 15,
-    borderLeftWidth: 4,
-    borderLeftColor: '#ff4500'
+    borderWidth: 1,
+    borderColor: '#1E2B4A'
   },
 
   itemInfo: {
@@ -335,12 +352,12 @@ const styles = StyleSheet.create({
   itemTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#007bff'
+    color: '#FFFFFF'
   },
 
   itemPrice: {
     fontSize: 14,
-    color: '#ff4500',
+    color: '#FF3B30',
     fontWeight: 'bold',
     marginTop: 4
   },
@@ -350,16 +367,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
     marginBottom: 15,
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    padding: 10
+    backgroundColor: '#07122A',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#1E2B4A'
   },
 
   quantityBtn: {
-    backgroundColor: '#007bff',
+    backgroundColor: '#FF3B30',
     width: 32,
     height: 32,
-    borderRadius: 6,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center'
   },
@@ -367,23 +386,25 @@ const styles = StyleSheet.create({
   quantityText: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#FFFFFF',
     minWidth: 30,
     textAlign: 'center'
   },
 
   removeBtn: {
-    backgroundColor: '#e74c3c',
+    backgroundColor: '#FF3B30',
     padding: 10,
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: 'center'
   },
 
   summary: {
-    backgroundColor: '#f0f0f0',
-    borderRadius: 10,
+    backgroundColor: '#111C36',
+    borderRadius: 20,
     padding: 20,
-    marginVertical: 20
+    marginVertical: 20,
+    borderWidth: 1,
+    borderColor: '#1E2B4A'
   },
 
   summaryRow: {
@@ -394,18 +415,18 @@ const styles = StyleSheet.create({
 
   summaryLabel: {
     fontSize: 16,
-    color: '#333'
+    color: '#9CA3AF'
   },
 
   summaryValue: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#333'
+    color: '#FFFFFF'
   },
 
   totalRow: {
-    borderTopWidth: 2,
-    borderTopColor: '#ddd',
+    borderTopWidth: 1,
+    borderTopColor: '#1E2B4A',
     paddingTop: 10,
     marginTop: 10
   },
@@ -413,19 +434,19 @@ const styles = StyleSheet.create({
   totalLabel: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#007bff'
+    color: '#FFFFFF'
   },
 
   totalValue: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#ff4500'
+    color: '#FF3B30'
   },
 
   checkoutBtn: {
-    backgroundColor: '#28a745',
+    backgroundColor: '#FF3B30',
     padding: 15,
-    borderRadius: 10,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -438,20 +459,22 @@ const styles = StyleSheet.create({
   },
 
   checkoutText: {
-    color: '#fff',
+    color: '#FFFFFF',
     fontWeight: 'bold',
     fontSize: 16
   },
 
   continueShopping: {
-    backgroundColor: '#007bff',
+    backgroundColor: '#111C36',
     padding: 15,
-    borderRadius: 10,
-    alignItems: 'center'
+    borderRadius: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#1E2B4A'
   },
 
   continueText: {
-    color: '#fff',
+    color: '#FFFFFF',
     fontWeight: 'bold',
     fontSize: 16
   }
