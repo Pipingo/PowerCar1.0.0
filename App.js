@@ -23,6 +23,7 @@ import ContactScreen from './screens/ContactScreen';
 import AppointmentScreen from './screens/AppointmentScreen';
 import AccountScreen from './screens/AccountScreen';
 import MechanicAppointmentsScreen from './screens/MechanicAppointmentsScreen';
+import MyOrdersScreen from './screens/MyOrdersScreen';
 import { CartProvider } from './CartContext';
 import { WorkshopProvider, WorkshopContext } from './WorkshopContext';
 
@@ -90,6 +91,7 @@ function UserTabs({ currentUsername, currentRole, rootNavigation, onLogout }) {
             if (route.name === 'Products') iconName = 'cart';
             if (route.name === 'Services') iconName = 'build';
             if (route.name === 'Appointment') iconName = 'calendar';
+            if (route.name === 'MyOrders') iconName = 'receipt';
             if (route.name === 'Contact') iconName = 'call';
             if (route.name === 'Account') iconName = 'person-circle';
 
@@ -102,6 +104,9 @@ function UserTabs({ currentUsername, currentRole, rootNavigation, onLogout }) {
         <Tab.Screen name="Services" component={ServicesScreen} options={{ tabBarLabel: 'Servicios' }} />
         <Tab.Screen name="Appointment" options={{ tabBarLabel: 'Citas' }}>
           {props => <AppointmentScreen {...props} currentUsername={currentUsername} />}
+        </Tab.Screen>
+        <Tab.Screen name="MyOrders" options={{ tabBarLabel: 'Pedidos' }}>
+          {props => <MyOrdersScreen {...props} currentUsername={currentUsername} />}
         </Tab.Screen>
         <Tab.Screen name="Contact" component={ContactScreen} options={{ tabBarLabel: 'Contacto' }} />
         <Tab.Screen name="Account" options={{ tabBarLabel: 'Cuenta' }}>

@@ -49,6 +49,11 @@ export default function CartScreen({ navigation, currentUsername }) {
       return;
     }
 
+    if (!currentWorkshop) {
+      Alert.alert('Sin taller activo', 'Selecciona un taller antes de confirmar el pedido.');
+      return;
+    }
+
     try {
       setIsSavingOrder(true);
 
@@ -81,13 +86,13 @@ export default function CartScreen({ navigation, currentUsername }) {
         const requestedQty = Number.parseInt(item.quantity || 1, 10);
 
         const transactionResult = await runTransaction(productRef, (current) => {
-          if (!current) return;
-          if (current.workshopId !== currentWorkshop) return;
+          if (!current || typeof current !== 'object') return current;
 
           const currentStock = Number.parseInt(current.stock, 10);
           const normalizedStock = Number.isInteger(currentStock) ? currentStock : 0;
 
-          if (requestedQty > normalizedStock) return;
+          // Abortar sin mutar si el stock ya no alcanza.
+          if (requestedQty > normalizedStock) return current;
 
           return {
             ...current,
@@ -96,6 +101,23 @@ export default function CartScreen({ navigation, currentUsername }) {
         }, { applyLocally: false });
 
         if (!transactionResult.committed) {
+          // Diagnostico posterior para distinguir stock real vs permisos/reglas.
+          const latestSnapshot = await get(productRef);
+          if (!latestSnapshot.exists()) {
+            throw new Error(`stock-missing:${item.title}`);
+          }
+
+          const latestProduct = latestSnapshot.val() || {};
+          if (latestProduct.workshopId !== currentWorkshop) {
+            throw new Error(`stock-forbidden:${item.title}`);
+          }
+
+          const latestStock = Number.parseInt(latestProduct.stock, 10);
+          const normalizedLatestStock = Number.isInteger(latestStock) ? latestStock : 0;
+          if (requestedQty > normalizedLatestStock) {
+            throw new Error(`stock-insufficient:${item.title}:${normalizedLatestStock}`);
+          }
+
           throw new Error(`stock-transaction:${item.title}`);
         }
       }
@@ -142,7 +164,7 @@ export default function CartScreen({ navigation, currentUsername }) {
       }
       if (rawMessage.startsWith('stock-transaction:')) {
         const [, productName] = rawMessage.split(':');
-        Alert.alert('Stock actualizado', `No se pudo confirmar stock para ${productName}. Intenta nuevamente.`);
+        Alert.alert('No se pudo confirmar stock', `No se pudo aplicar la actualizacion de inventario para ${productName}. Revisa permisos/reglas de Firebase e intenta nuevamente.`);
         return;
       }
       Alert.alert('Error', getDatabaseErrorMessage(error));
