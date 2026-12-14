@@ -10,7 +10,10 @@
  *   node scripts/reemplazarMecanicosPorZona.js
  */
 
-const FIREBASE_URL = 'https://powercar-603c3-default-rtdb.firebaseio.com';
+const crypto = require('crypto');
+const { auth, requestJson } = require('./firebaseAdmin');
+const { usernameToEmail } = require('../authUsername');
+
 const WORKSHOPS = ['Taller Centro', 'Taller Norte', 'Taller Sur'];
 
 const PREVIOUS_MECHANICS = [
@@ -37,18 +40,24 @@ const defaultWorkshopsAsUser = () => ({
   'Taller Sur': 'user',
 });
 
-const requestJson = async (path, options = {}) => {
-  if (typeof fetch !== 'function') {
-    throw new Error('Este script requiere Node.js 18+ (fetch global).');
+/**
+ * Crea la cuenta de Firebase Authentication del usuario si no existe.
+ * Devuelve la contraseña temporal generada, o null si la cuenta ya existía.
+ */
+const ensureAuthAccount = async (username, existingUid) => {
+  if (existingUid) return { uid: existingUid, tempPassword: null };
+
+  const email = usernameToEmail(username);
+  try {
+    const existing = await auth.getUserByEmail(email);
+    return { uid: existing.uid, tempPassword: null };
+  } catch (error) {
+    if (error.code !== 'auth/user-not-found') throw error;
   }
 
-  const response = await fetch(`${FIREBASE_URL}/${path}.json`, options);
-  if (!response.ok) {
-    throw new Error(`Request failed: ${path} (${response.status})`);
-  }
-
-  if (response.status === 204) return null;
-  return response.json();
+  const tempPassword = crypto.randomBytes(9).toString('base64url');
+  const created = await auth.createUser({ email, password: tempPassword, displayName: username });
+  return { uid: created.uid, tempPassword };
 };
 
 const mergeWorkshops = (existingWorkshops = {}) => {
@@ -91,9 +100,11 @@ async function replaceMechanicsByZone() {
       const workshops = mergeWorkshops(current.workshops || {});
       workshops[zone] = 'mechanic';
 
+      const { uid, tempPassword } = await ensureAuthAccount(username, current.uid);
+
       const payload = {
         username,
-        password: current.password || '123456',
+        uid,
         role: 'mechanic',
         workshops,
       };
@@ -104,7 +115,15 @@ async function replaceMechanicsByZone() {
         body: JSON.stringify(payload),
       });
 
+      await requestJson(`uidToUsername/${uid}`, {
+        method: 'PUT',
+        body: JSON.stringify(username),
+      });
+
       console.log(`- ${username}: mechanic en ${zone}`);
+      if (tempPassword) {
+        console.log(`  Contraseña temporal (entrégala en privado): ${tempPassword}`);
+      }
     }
   }
 
@@ -116,7 +135,7 @@ async function replaceMechanicsByZone() {
   console.log('\nProceso completado.');
 }
 
-replaceMechanicsByZone().catch((error) => {
+replaceMechanicsByZone().then(() => process.exit(0)).catch((error) => {
   console.error('Error en reemplazo de mecanicos:', error.message);
   process.exit(1);
 });

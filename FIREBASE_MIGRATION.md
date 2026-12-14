@@ -85,7 +85,7 @@ const serviceAccount = require('../path/to/serviceAccountKey.json');
 // Inicializar
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
-  databaseURL: 'https://powercar-603c3-default-rtdb.firebaseio.com/'
+  databaseURL: process.env.FIREBASE_DATABASE_URL
 });
 
 const db = admin.database();

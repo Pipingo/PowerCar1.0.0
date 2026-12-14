@@ -3,22 +3,17 @@
  * - Todos los usuarios quedan con rol base "user"
  * - Cada taller recibe 3 usuarios con rol "mechanic"
  *
- * Usa Firebase REST API
+ * Usa el SDK de administrador de Firebase (ver scripts/firebaseAdmin.js)
  */
 
-if (typeof fetch !== 'function') {
-  throw new Error('Este script requiere Node.js 18+ (fetch global).');
-}
-
-const FIREBASE_URL = "https://powercar-603c3-default-rtdb.firebaseio.com";
+const { db } = require('./firebaseAdmin');
 
 async function asignarTalleresAUsuarios() {
   try {
     console.log('📍 Obteniendo usuarios registrados...\n');
 
     // 1. Obtener todos los usuarios
-    const usersResponse = await fetch(`${FIREBASE_URL}/registeredUsers.json`);
-    const users = await usersResponse.json();
+    const users = (await db.ref('registeredUsers').once('value')).val();
 
     if (!users) {
       console.log('❌ No hay usuarios registrados');
@@ -58,29 +53,11 @@ async function asignarTalleresAUsuarios() {
     for (const username of usernames) {
       const workshops = assignments[username];
 
-      const [workshopsResponse, roleResponse] = await Promise.all([
-        fetch(
-          `${FIREBASE_URL}/registeredUsers/${username}/workshops.json`,
-          {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(workshops)
-          }
-        ),
-        fetch(
-          `${FIREBASE_URL}/registeredUsers/${username}/role.json`,
-          {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify('user')
-          }
-        )
-      ]);
-
-      if (workshopsResponse.ok && roleResponse.ok) {
+      try {
+        await db.ref(`registeredUsers/${username}`).update({ workshops, role: 'user' });
         console.log(`  ✓ ${username}: Centro(${workshops['Taller Centro']}), Norte(${workshops['Taller Norte']}), Sur(${workshops['Taller Sur']})`);
-      } else {
-        console.log(`  ✗ Error asignando roles a ${username}`);
+      } catch (error) {
+        console.log(`  ✗ Error asignando roles a ${username}: ${error.message}`);
       }
     }
 
@@ -99,4 +76,4 @@ async function asignarTalleresAUsuarios() {
   }
 }
 
-asignarTalleresAUsuarios();
+asignarTalleresAUsuarios().then(() => process.exit(0));
