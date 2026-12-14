@@ -5,7 +5,8 @@
  *   node scripts/asignarAdminsPorTaller.js
  */
 
-const FIREBASE_URL = 'https://powercar-603c3-default-rtdb.firebaseio.com';
+const { requestJson } = require('./firebaseAdmin');
+
 const WORKSHOPS = ['Taller Centro', 'Taller Norte', 'Taller Sur'];
 const ADMIN_ROLES = ['admin', 'workshop_admin'];
 
@@ -13,20 +14,6 @@ const normalizeRole = (role) => {
   if (role === 'workshop_admin') return 'admin';
   if (['admin', 'mechanic', 'user'].includes(role)) return role;
   return 'user';
-};
-
-const requestJson = async (path, options = {}) => {
-  if (typeof fetch !== 'function') {
-    throw new Error('Este script requiere Node.js 18+ (fetch global).');
-  }
-
-  const response = await fetch(`${FIREBASE_URL}/${path}.json`, options);
-  if (!response.ok) {
-    throw new Error(`Request failed: ${path} (${response.status})`);
-  }
-
-  if (response.status === 204) return null;
-  return response.json();
 };
 
 const rotateUniqueAdmins = (users) => {
@@ -107,7 +94,7 @@ async function asignarAdminsPorTaller() {
   console.log('Asignacion completada con exito.');
 }
 
-asignarAdminsPorTaller().catch((error) => {
+asignarAdminsPorTaller().then(() => process.exit(0)).catch((error) => {
   console.error('Error al asignar admins por taller:', error.message);
   process.exit(1);
 });

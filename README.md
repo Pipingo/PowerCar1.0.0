@@ -11,9 +11,13 @@ Aplicación móvil para talleres mecánicos construida con Expo, React Native y 
 
 ## Variables de entorno
 
-La app usa variables públicas de Expo para la configuración de Firebase. No subas valores reales al repositorio. Mantén los secretos únicamente en tu entorno local o en el proveedor de despliegue.
+La app lee la configuración de Firebase de variables públicas de Expo (`EXPO_PUBLIC_FIREBASE_*`), definidas en `.env`. No subas valores reales al repositorio.
 
-Los scripts de mantenimiento leen `FIREBASE_URL` y `PREVIOUS_MECHANICS` desde tu entorno local.
+Los scripts de mantenimiento usan el SDK de administrador de Firebase y leen `GOOGLE_APPLICATION_CREDENTIALS` y `FIREBASE_DATABASE_URL` de tu entorno.
+
+## Seguridad
+
+Las cuentas usan Firebase Authentication: las contraseñas nunca se guardan en la base de datos. Consulta [SECURITY.md](SECURITY.md) para activar la autenticación, migrar los usuarios existentes y publicar las reglas de `database.rules.json`.
 
 ## Scripts
 
@@ -22,3 +26,4 @@ Los scripts de mantenimiento leen `FIREBASE_URL` y `PREVIOUS_MECHANICS` desde tu
 - `npm run ios`: ejecuta en iOS.
 - `npm run web`: ejecuta en web.
 - `npm run assign:workshop-admins`: script de mantenimiento para asignar administradores por taller.
+- `npm run migrate:auth`: migra los usuarios existentes a Firebase Authentication (ver SECURITY.md).

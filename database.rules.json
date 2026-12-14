@@ -1,0 +1,89 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "registeredUsers": {
+      ".read": "auth != null",
+      ".indexOn": ["username", "email"],
+      "$username": {
+        ".write": "auth != null && ((root.child('uidToUsername').child(auth.uid).exists() && root.child('registeredUsers').child(root.child('uidToUsername').child(auth.uid).val()).child('role').val() === 'admin') || (!data.exists() && newData.child('uid').val() === auth.uid) || data.child('uid').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['username', 'uid', 'role']) && newData.child('username').val() === $username",
+        "uid": {
+          ".validate": "newData.isString() && (newData.val() === data.val() || (!data.exists() && newData.val() === auth.uid) || (root.child('uidToUsername').child(auth.uid).exists() && root.child('registeredUsers').child(root.child('uidToUsername').child(auth.uid).val()).child('role').val() === 'admin'))"
+        },
+        "role": {
+          ".validate": "newData.isString() && (newData.val() === data.val() || (!data.exists() && newData.val() === 'user') || (root.child('uidToUsername').child(auth.uid).exists() && root.child('registeredUsers').child(root.child('uidToUsername').child(auth.uid).val()).child('role').val() === 'admin'))"
+        },
+        "workshops": {
+          "$workshop": {
+            ".validate": "newData.val() === data.val() || (root.child('uidToUsername').child(auth.uid).exists() && root.child('registeredUsers').child(root.child('uidToUsername').child(auth.uid).val()).child('role').val() === 'admin')"
+          }
+        },
+        "password": {
+          ".validate": false
+        }
+      }
+    },
+
+    "uidToUsername": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !data.exists()",
+        ".validate": "newData.isString() && newData.parent().parent().child('registeredUsers').child(newData.val()).child('uid').val() === $uid"
+      }
+    },
+
+    "workshops": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["name"]
+    },
+    "products": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["workshopId"]
+    },
+    "services": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["workshopId"]
+    },
+    "appointments": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["workshopId", "userId", "mechanicId", "status"]
+    },
+    "cart": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["userId", "workshopId"]
+    },
+    "orders": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["userId", "workshopId", "status"]
+    },
+    "users": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["username", "email"]
+    },
+    "chat": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "chats": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "groups": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "onlineUsers": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    }
+  }
+}

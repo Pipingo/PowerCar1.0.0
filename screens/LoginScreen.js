@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { db } from '../firebaseConfig';
-import { ref, get } from 'firebase/database';
+import { loginUser } from '../authService';
 import {
   View,
   Text,
@@ -30,7 +29,7 @@ const inferHighestWorkshopRole = (primaryRole, workshops) => {
   return 'user';
 };
 
-export default function LoginScreen({ setRole, goToRegister, users, goBack, setCurrentUsername, onWorkshopsReceived }) {
+export default function LoginScreen({ setRole, goToRegister, goBack, setCurrentUsername, onWorkshopsReceived }) {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -50,42 +49,21 @@ export default function LoginScreen({ setRole, goToRegister, users, goBack, setC
     setLoading(true);
 
     try {
-      const userRef = ref(db, `registeredUsers/${cleanUsername}`);
-      const snapshot = await get(userRef);
+      const user = await loginUser(cleanUsername, password);
+      const workshops = await getUserWorkshops(cleanUsername).catch(() => ({}));
+      const role = inferHighestWorkshopRole(user.role, workshops);
 
-      if (snapshot.exists()) {
-        const user = snapshot.val();
-        const workshops = await getUserWorkshops(cleanUsername).catch(() => ({}));
-        const role = inferHighestWorkshopRole(user.role, workshops);
+      setCurrentUsername(cleanUsername);
+      setError('');
+      setPassword('');
 
-        if (user.password === password) {
-          setCurrentUsername(cleanUsername);
-          setError('');
-
-          try {
-            onWorkshopsReceived(role, workshops || { 'Taller Principal': role }, cleanUsername);
-          } catch {
-            onWorkshopsReceived(role, { 'Taller Principal': role }, cleanUsername);
-          }
-
-          return;
-        }
-      }
-
-      const localUser = users.find(u => u.username === cleanUsername && u.password === password);
-
-      if (localUser) {
-        const role = normalizeRole(localUser.role);
-        setCurrentUsername(cleanUsername);
-        setError('');
+      try {
+        onWorkshopsReceived(role, workshops || { 'Taller Principal': role }, cleanUsername);
+      } catch {
         onWorkshopsReceived(role, { 'Taller Principal': role }, cleanUsername);
-        return;
       }
-
-      setError('Usuario o contraseña incorrectos');
-
-    } catch {
-      setError('Error de conexión');
+    } catch (e) {
+      setError(e?.message || 'Error de conexión');
     } finally {
       setLoading(false);
     }

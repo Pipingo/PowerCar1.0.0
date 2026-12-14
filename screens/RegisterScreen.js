@@ -1,76 +1,36 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { db } from '../firebaseConfig';
-import { ref, get } from 'firebase/database';
-
-const INVALID_USERNAME_CHARS = /[.#$\[\]/]/;
-
-const getFirebaseErrorMessage = (error) => {
-  const raw = `${error?.code || ''} ${error?.message || ''}`.toLowerCase();
-
-  if (
-    raw.includes('permission-denied') ||
-    raw.includes('permission_denied') ||
-    raw.includes('permission denied') ||
-    raw.includes('insufficient permissions') ||
-    raw.includes('missing or insufficient permissions')
-  ) {
-    return 'Firebase no permite validar usuarios. Revisa las reglas de Realtime Database.';
-  }
-
-  if (
-    raw.includes('network') ||
-    raw.includes('unavailable') ||
-    raw.includes('failed to fetch') ||
-    raw.includes('network request failed')
-  ) {
-    return 'No hay conexion estable con Firebase. Intenta de nuevo.';
-  }
-
-  if (raw.includes('invalid') || raw.includes('path')) {
-    return 'El usuario contiene caracteres no validos para Firebase.';
-  }
-
-  return 'No se pudo validar el registro en Firebase.';
-};
+import { registerUser } from '../authService';
+import { MIN_PASSWORD_LENGTH } from '../authUsername';
 
 export default function RegisterScreen({ onRegister, goBack }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  // El rol siempre será 'user' por defecto
-  const role = 'user';
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
     setSuccess('');
-    const cleanUsername = username.trim();
-    if (!cleanUsername || !password) {
+    if (!username.trim() || !password) {
       setError('Usuario y contraseña requeridos');
       return;
     }
 
-    if (INVALID_USERNAME_CHARS.test(cleanUsername)) {
-      setError('El usuario no puede contener: . # $ [ ] /');
-      return;
-    }
-    // Validar que el usuario no exista en Firebase
+    setLoading(true);
     try {
-      const userRef = ref(db, `registeredUsers/${cleanUsername}`);
-      const snapshot = await get(userRef);
-      if (snapshot.exists()) {
-        setError('Ese nombre de usuario ya está registrado');
-        return;
-      }
+      const user = await registerUser(username, password);
       setError('');
       setSuccess('Registro exitoso, ahora puedes iniciar sesión');
       setUsername('');
       setPassword('');
-      onRegister({ username: cleanUsername, password, role });
+      onRegister(user);
     } catch (e) {
-      console.warn('Register Firebase error:', e?.code || 'no-code', e?.message || e);
-      setError(getFirebaseErrorMessage(e));
+      console.warn('Register error:', e?.message || e);
+      setError(e?.message || 'No se pudo completar el registro');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -91,16 +51,20 @@ export default function RegisterScreen({ onRegister, goBack }) {
       />
       <TextInput
         style={styles.input}
-        placeholder="Contraseña"
+        placeholder={`Contraseña (mínimo ${MIN_PASSWORD_LENGTH} caracteres)`}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
       />
-      {/* Opción de rol eliminada, todos los registros serán usuario normal */}
+      {/* Todos los registros nuevos son usuario normal; los roles los asigna un admin */}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {success ? <Text style={styles.success}>{success}</Text> : null}
-      <TouchableOpacity style={styles.registerBtn} onPress={handleRegister}>
-        <Text style={styles.registerText}>Registrar</Text>
+      <TouchableOpacity
+        style={[styles.registerBtn, loading && { opacity: 0.6 }]}
+        onPress={handleRegister}
+        disabled={loading}
+      >
+        <Text style={styles.registerText}>{loading ? 'Registrando...' : 'Registrar'}</Text>
       </TouchableOpacity>
       <TouchableOpacity style={styles.backBtn} onPress={goBack}>
         <Text style={styles.backText}>Volver</Text>

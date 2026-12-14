@@ -26,6 +26,7 @@ import MechanicAppointmentsScreen from './screens/MechanicAppointmentsScreen';
 import MyOrdersScreen from './screens/MyOrdersScreen';
 import { CartProvider } from './CartContext';
 import { WorkshopProvider, WorkshopContext } from './WorkshopContext';
+import { logoutUser } from './authService';
 
 
 const Stack = createStackNavigator();
@@ -256,12 +257,6 @@ function AppContent() {
   const [workshops, setWorkshops] = useState({}); // { "Taller Centro": "admin", ... }
   const [showWorkshopSelection, setShowWorkshopSelection] = useState(false);
   
-  const [users, setUsers] = useState([
-    { username: 'admin', password: 'admin', role: 'admin' },
-    { username: 'mecanico', password: 'mecanico', role: 'mechanic' },
-    { username: 'usuario', password: 'usuario', role: 'user' }
-  ]);
-
   const normalizeWorkshopRole = (rawRole) => {
     if (rawRole === 'workshop_admin') return 'admin';
     if (ALLOWED_ROLES.includes(rawRole)) return rawRole;
@@ -337,6 +332,7 @@ function AppContent() {
    * 🆕 Manejador para cerrar sesión
    */
   const handleLogout = async () => {
+    await logoutUser();
     await clearWorkshopData();
     setRole(null);
     setCurrentUsername('');
@@ -363,7 +359,6 @@ function AppContent() {
                     {...props}
                     setRole={handleRoleChange}
                     goToRegister={() => setShowRegister(true)}
-                    users={users}
                     goBack={null}
                     setCurrentUsername={setCurrentUsername}
                     onWorkshopsReceived={handleWorkshopsReceived}
@@ -375,16 +370,8 @@ function AppContent() {
             {props => (
               <RegisterScreen
                 {...props}
-                onRegister={async user => {
-                  setUsers([...users, user]);
-                  // Guardar usuario en Firebase
-                  try {
-                    const { db } = require('./firebaseConfig');
-                    const { ref, set } = require('firebase/database');
-                    await set(ref(db, `registeredUsers/${user.username}`), user);
-                  } catch (e) {
-                    console.log('Error guardando usuario en Firebase:', e);
-                  }
+                onRegister={() => {
+                  // authService ya creó la cuenta y el perfil en Firebase.
                   setShowRegister(false);
                 }}
                 goBack={() => setShowRegister(false)}
